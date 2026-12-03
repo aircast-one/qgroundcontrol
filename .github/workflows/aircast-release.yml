@@ -938,8 +938,20 @@ jobs:
           REPO: ${{ github.repository }}
           ENV: ${{ needs.setup.outputs.environment }}
           IS_PRODUCTION: ${{ needs.setup.outputs.is_production }}
+          PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
         run: |
           KEEP_COUNT=5
+
+          PINNED=$(
+            {
+              GH_TOKEN="$PAT_TOKEN" gh api "repos/aircast-one/aircastd/git/matching-refs/tags/v" --paginate --jq '.[].ref | select(test("^refs/tags/v[0-9]+\\.[0-9]+\\.[0-9]+$")) | ltrimstr("refs/tags/")'
+              GH_TOKEN="$PAT_TOKEN" gh api "repos/aircast-one/aircastd/git/matching-refs/heads/release/" --paginate --jq '.[].ref | ltrimstr("refs/heads/")'
+            } | while read -r REF; do
+              GH_TOKEN="$PAT_TOKEN" gh api -H "Accept: application/vnd.github.raw" "repos/aircast-one/aircastd/contents/qgc-web.version?ref=$REF" 2>/dev/null | tr -d '[:space:]' || true
+              echo
+            done | jq -R 'select(startswith("aircast-v"))' | jq -sc unique
+          )
+          echo "Pinned by aircastd stable tags and release branches, never deleted: $PINNED"
 
           if [ "$IS_PRODUCTION" == "true" ]; then
             TAG_PATTERN='^aircast-v[0-9]+\\.[0-9]+\\.[0-9]+$'
@@ -959,7 +971,7 @@ jobs:
           echo "Found $TOTAL_COUNT releases for $ENV"
 
           if [ "$TOTAL_COUNT" -gt "$KEEP_COUNT" ]; then
-            RELEASES_TO_DELETE=$(echo "$RELEASES" | jq ".[$KEEP_COUNT:]")
+            RELEASES_TO_DELETE=$(echo "$RELEASES" | jq --argjson pinned "$PINNED" ".[$KEEP_COUNT:] | map(select(.tag_name | IN(\$pinned[]) | not))")
             DELETE_COUNT=$(echo "$RELEASES_TO_DELETE" | jq 'length')
             echo "Deleting $DELETE_COUNT old releases..."
 
