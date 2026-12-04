@@ -27,8 +27,8 @@ final class DeviceRecordingsTests: XCTestCase {
     }
 
     func testASegmentIsDeletedByItsStartEscaped() {
-        XCTAssertEqual(segmentPath("cam2", segment), "/api/recordings/cam2?start=2026-10-18T10%3A00%3A00%2B04%3A00")
-        XCTAssertEqual(recordPath("cam2"), "/api/streams/cam2/record")
+        XCTAssertEqual(segmentPath("cam2", segment), "/api/v1/cameras/cam2/recordings?start=2026-10-18T10%3A00%3A00%2B04%3A00")
+        XCTAssertEqual(recordPath("cam2"), "/api/v1/cameras/cam2/recording")
     }
 
     func testASegmentSaysWhatItIsMissingAndWhenItCanBeHad() {

@@ -106,7 +106,7 @@ private fun SetupWizard(view: SetupView, onOpen: (String) -> Unit) {
             if (nav.later) TextButton(onClick = close) { Text("Finish setup later") }
             if (nav.next == SetupNext.Next) Button(onClick = { go(step + 1) }) { Text("Next →") }
             if (nav.next == SetupNext.Skip) OutlinedButton(onClick = { go(step + 1) }) { Text("Skip this step →") }
-            if (nav.finish) ActionButton("Go to the fly view", DeviceRequest(DeviceMethod.POST, "/api/setup/complete"), onDone = close)
+            if (nav.finish) ActionButton("Go to the fly view", DeviceRequest(DeviceMethod.POST, "/api/v1/setup/complete"), onDone = close)
         }
     }
 }

@@ -64,7 +64,7 @@ private fun LimitPicker(limit: RecordingsLimit) {
     var lowering by remember { mutableStateOf<String?>(null) }
     val save = { value: String ->
         picked = value
-        scope.launch { if (!action.run(DeviceRequest(DeviceMethod.PUT, "/api/recordings/limits", JSONObject(mapOf("maxBytes" to value))), "Recording limit saved.")) picked = limit.value }
+        scope.launch { if (!action.run(DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/recordings", JSONObject(mapOf("maxBytes" to value))), "Recording limit saved.")) picked = limit.value }
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         DeviceSelect("Recordings may use", picked, limit.options, { value -> if (lowersLimit(limit.value, value)) lowering = value else save(value) }, Modifier.widthIn(max = 320.dp), enabled = !action.busy)

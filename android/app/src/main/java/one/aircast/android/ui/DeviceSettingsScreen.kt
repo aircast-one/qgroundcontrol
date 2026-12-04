@@ -141,7 +141,7 @@ private fun CloudConnect(cloud: CloudAccount) {
     RefusalText(action.refusal, action.refusal?.field.orEmpty())
     ButtonRow {
         FilledTonalButton(
-            onClick = { scope.launch { action.run(DeviceRequest(DeviceMethod.POST, "/api/cloud/connect", JSONObject(mapOf("issuer" to issuer))), "Sign-in started — the code appears here in a moment.") } },
+            onClick = { scope.launch { action.run(DeviceRequest(DeviceMethod.POST, "/api/v1/cloud/connection", JSONObject(mapOf("issuer" to issuer))), "Sign-in started — the code appears here in a moment.") } },
             enabled = !action.busy,
         ) { Text("Connect") }
     }
@@ -176,7 +176,7 @@ private fun SoftwareSection(software: SoftwareStatus) {
             ) {
                 Text(candidate.title, style = MaterialTheme.typography.titleMedium)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ActionButton(candidate.install, DeviceRequest(DeviceMethod.POST, "/api/update"), candidate.success, ActionConfirm("Install the update?", candidate.confirm, "Install"))
+                    ActionButton(candidate.install, DeviceRequest(DeviceMethod.POST, "/api/v1/update"), candidate.success, ActionConfirm("Install the update?", candidate.confirm, "Install"))
                     LinkButton(candidate.notesUrl, "What's new", look = LinkLook.Text, external = true)
                 }
             }
@@ -184,7 +184,7 @@ private fun SoftwareSection(software: SoftwareStatus) {
         software.notes.map { note -> key(note) { DeviceText(note) } }
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(software.checked, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            if (software.canCheck) ActionButton("Check now", DeviceRequest(DeviceMethod.POST, "/api/update/check"), "Checked for updates.", tonal = false)
+            if (software.canCheck) ActionButton("Check now", DeviceRequest(DeviceMethod.POST, "/api/v1/update/check"), "Checked for updates.", tonal = false)
         }
     }
 }
@@ -206,7 +206,7 @@ private fun ProvisionSteps() {
             }
         }
         DeviceText("The file carries the camera's own address, sign-in included — that is what makes it worth copying. Treat it like the password it contains.")
-        ButtonRow { LinkButton(deviceUrl("/api/provision/export"), "Export these settings", icon = R.drawable.ic_download) }
+        ButtonRow { LinkButton(deviceUrl("/api/v1/provision"), "Export these settings", icon = R.drawable.ic_download) }
         StatusLine("Airframes two through five are this one with a different serial.")
     }
 }
@@ -236,7 +236,7 @@ private fun ResetSection(hostname: String) {
             confirm = "Reset",
             onConfirm = { typed ->
                 scope.launch {
-                    action.run(DeviceRequest(DeviceMethod.POST, "/api/setup/reset", JSONObject(mapOf("confirm" to typed))), "Resetting — the device is rebooting to factory settings; reconnect in a minute.")
+                    action.run(DeviceRequest(DeviceMethod.POST, "/api/v1/setup/reset", JSONObject(mapOf("confirm" to typed))), "Resetting — the device is rebooting to factory settings; reconnect in a minute.")
                 }
             },
             onDismiss = { asking = false },

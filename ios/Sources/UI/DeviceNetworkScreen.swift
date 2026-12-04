@@ -9,7 +9,7 @@ private struct WifiControls: View {
                 if let saved = wifi.saved {
                     ActionButton(
                         label: saved.label,
-                        request: DeviceRequest(method: .POST, path: "/api/network/wifi/saved"),
+                        request: DeviceRequest(method: .POST, path: "/api/v1/network/wifi/rejoin"),
                         success: "Joining. If the network doesn't answer, the hotspot comes back.",
                         confirm: ActionConfirm(title: "\(saved.label)?", text: saved.confirm, confirm: "Join")
                     )
@@ -17,7 +17,7 @@ private struct WifiControls: View {
                 if let hotspot = wifi.hotspot {
                     ActionButton(
                         label: hotspot.label,
-                        request: DeviceRequest(method: .POST, path: "/api/network/wifi/hotspot"),
+                        request: DeviceRequest(method: .POST, path: "/api/v1/network/wifi/hotspot"),
                         success: "Switching to the hotspot. It stays on until the device reboots.",
                         confirm: ActionConfirm(title: "Keep the hotspot on?", text: hotspot.confirm, confirm: "Use hotspot"),
                         tonal: false
@@ -217,7 +217,7 @@ private struct ModemSection: View {
                             DeviceField(name: "metered", label: "Data usage", value: sim.metered, options: sim.options),
                         ],
                         method: .PUT,
-                        path: "/api/network/cellular",
+                        path: "/api/v1/network/cellular",
                         submit: "Save",
                         success: "Cellular settings applied.",
                         confirm: ActionConfirm(
@@ -270,7 +270,7 @@ private struct StarlinkSection: View {
                 DeviceForm(
                     fields: [DeviceField(name: "addr", label: "Dish address", value: starlink.address.value, placeholder: "192.168.100.1:9200", keyboard: .uri)],
                     method: .PUT,
-                    path: "/api/starlink/config",
+                    path: "/api/v1/settings/starlink",
                     submit: "Save",
                     success: "Dish address saved."
                 )
@@ -290,7 +290,7 @@ private struct UseDefaultAddress: View {
             DeviceButtonRow {
                 ActionButton(
                     label: "Use default (\(fallback))",
-                    request: DeviceRequest(method: .PUT, path: "/api/starlink/config", body: deviceBody(["addr": fallback])),
+                    request: DeviceRequest(method: .PUT, path: "/api/v1/settings/starlink", body: deviceBody(["addr": fallback])),
                     success: "Dish address back to the default."
                 )
             }
@@ -299,7 +299,7 @@ private struct UseDefaultAddress: View {
 }
 
 private func demoCondition(_ condition: String) -> DeviceRequest {
-    DeviceRequest(method: .POST, path: "/api/starlink/demo", body: deviceBody(["condition": condition]))
+    DeviceRequest(method: .PUT, path: "/api/v1/starlink/demo", body: deviceBody(["condition": condition]))
 }
 
 private struct DemoDish: View {
@@ -359,7 +359,7 @@ private struct RenameForm: View {
         DeviceForm(
             fields: [DeviceField(name: "name", label: "Connection name", value: name, placeholder: "e.g. Wired connection 2")],
             method: .PUT,
-            path: "/api/network/connections/\(uuid)/name",
+            path: "/api/v1/network/connections/\(uuid)/name",
             submit: "Rename",
             success: "Connection renamed."
         )
@@ -421,7 +421,7 @@ private struct InterfacesSection: View {
                 DeviceForm(
                     fields: addFields,
                     method: .POST,
-                    path: "/api/network/connections",
+                    path: "/api/v1/network/connections",
                     submit: "Create",
                     success: "Connection created.",
                     note: "Created inactive unless autoconnect is on — it won't disturb the current uplink."
@@ -446,7 +446,7 @@ private struct NetLinkRow: View {
                 DeviceForm(
                     fields: ipv4Fields(methods, editor.ipv4),
                     method: .PUT,
-                    path: "/api/network/interfaces/\(editor.iface)",
+                    path: "/api/v1/network/interfaces/\(editor.iface)",
                     submit: "Save",
                     success: "\(editor.iface) updated.",
                     confirm: editor.confirm.isEmpty ? nil : ActionConfirm(title: "Reconfigure \(editor.iface)?", text: editor.confirm, confirm: "Continue"),
@@ -459,13 +459,13 @@ private struct NetLinkRow: View {
                     DeviceButtonRow {
                         ActionButton(
                             label: "Deactivate",
-                            request: DeviceRequest(method: .POST, path: "/api/network/connections/\(editor.uuid)/deactivate"),
+                            request: DeviceRequest(method: .DELETE, path: "/api/v1/network/connections/\(editor.uuid)/active"),
                             success: "\(link.name) deactivated.",
                             confirm: ActionConfirm(title: "Deactivate \(link.name)?", text: editor.deactivateConfirm, confirm: "Deactivate")
                         )
                         DeviceDestructiveButton(
                             label: "Delete",
-                            request: DeviceRequest(method: .DELETE, path: "/api/network/connections/\(editor.uuid)"),
+                            request: DeviceRequest(method: .DELETE, path: "/api/v1/network/connections/\(editor.uuid)"),
                             success: "\(link.name) deleted.",
                             confirm: ActionConfirm(title: "Delete \(link.name)?", text: editor.deleteConfirm, confirm: "Delete")
                         )
@@ -493,7 +493,7 @@ private struct SavedRow: View {
             DeviceForm(
                 fields: ipv4Fields(methods, profile.ipv4),
                 method: .PUT,
-                path: "/api/network/connections/\(profile.uuid)/ipv4",
+                path: "/api/v1/network/connections/\(profile.uuid)/ipv4",
                 submit: "Save",
                 success: "\(profile.name) updated.",
                 note: "Saved to the profile (not activated)."
@@ -502,13 +502,13 @@ private struct SavedRow: View {
             DeviceButtonRow {
                 ActionButton(
                     label: "Activate",
-                    request: DeviceRequest(method: .POST, path: "/api/network/connections/\(profile.uuid)/activate"),
+                    request: DeviceRequest(method: .PUT, path: "/api/v1/network/connections/\(profile.uuid)/active"),
                     success: "\(profile.name) activated.",
                     confirm: ActionConfirm(title: "Activate \(profile.name)?", text: profile.activateConfirm, confirm: "Activate")
                 )
                 DeviceDestructiveButton(
                     label: "Delete",
-                    request: DeviceRequest(method: .DELETE, path: "/api/network/connections/\(profile.uuid)"),
+                    request: DeviceRequest(method: .DELETE, path: "/api/v1/network/connections/\(profile.uuid)"),
                     success: "\(profile.name) deleted.",
                     confirm: ActionConfirm(title: "Delete \(profile.name)?", text: profile.deleteConfirm, confirm: "Delete")
                 )
@@ -536,7 +536,7 @@ private struct DataSection: View {
                         DeviceField(name: "warnPercent", label: "Warn at (%)", value: data.budget.warnPercent, placeholder: "80", keyboard: .number),
                     ],
                     method: .PUT,
-                    path: "/api/usage/budget",
+                    path: "/api/v1/settings/data-budget",
                     submit: "Save",
                     success: "Data caps saved.",
                     note: "Warnings alert the ground station; caps never cut the link."
@@ -650,12 +650,12 @@ struct TailscaleSection: View {
             if hasActions {
                 DeviceButtonRow {
                     if !tailscale.connect.isEmpty {
-                        ActionButton(label: tailscale.connect, request: DeviceRequest(method: .POST, path: "/api/tailscale/connection"))
+                        ActionButton(label: tailscale.connect, request: DeviceRequest(method: .POST, path: "/api/v1/tailscale/connection"))
                     }
                     if tailscale.cancel {
                         ActionButton(
                             label: "Cancel sign-in",
-                            request: DeviceRequest(method: .POST, path: "/api/tailscale/connection/cancel"),
+                            request: DeviceRequest(method: .POST, path: "/api/v1/tailscale/connection/cancel"),
                             success: "Sign-in cancelled.",
                             tonal: false
                         )
@@ -663,7 +663,7 @@ struct TailscaleSection: View {
                     if !tailscale.logOut.isEmpty {
                         ActionButton(
                             label: "Log out",
-                            request: DeviceRequest(method: .DELETE, path: "/api/tailscale/connection"),
+                            request: DeviceRequest(method: .DELETE, path: "/api/v1/tailscale/connection"),
                             success: "Logged out of Tailscale.",
                             confirm: ActionConfirm(title: "Log out of the tailnet?", text: tailscale.logOut, confirm: "Log out")
                         )
@@ -693,7 +693,7 @@ private struct ControlServer: View {
                     ),
                 ],
                 method: .PUT,
-                path: "/api/tailscale/control",
+                path: "/api/v1/settings/tailscale",
                 submit: "Save",
                 success: "Control server saved."
             )
@@ -702,7 +702,7 @@ private struct ControlServer: View {
                 DeviceButtonRow {
                     DeviceDestructiveButton(
                         label: "Remove auth key",
-                        request: DeviceRequest(method: .DELETE, path: "/api/tailscale/control/authkey"),
+                        request: DeviceRequest(method: .DELETE, path: "/api/v1/settings/tailscale/authkey"),
                         success: "Auth key removed.",
                         confirm: ActionConfirm(
                             title: "Remove the auth key?",
@@ -721,7 +721,7 @@ private struct ControlServer: View {
                     if let switchTo = control.switchTo {
                         ActionButton(
                             label: switchTo.label,
-                            request: DeviceRequest(method: .POST, path: "/api/tailscale/switch"),
+                            request: DeviceRequest(method: .POST, path: "/api/v1/tailscale/switch"),
                             success: "Switching… if it fails it rolls back automatically.",
                             confirm: ActionConfirm(title: "\(switchTo.label)?", text: switchTo.confirm, confirm: "Switch")
                         )
@@ -729,7 +729,7 @@ private struct ControlServer: View {
                     if let logOut = control.logOutToSwitch {
                         ActionButton(
                             label: logOut.label,
-                            request: DeviceRequest(method: .DELETE, path: "/api/tailscale/connection"),
+                            request: DeviceRequest(method: .DELETE, path: "/api/v1/tailscale/connection"),
                             success: "Logged out — now connect to finish switching.",
                             confirm: ActionConfirm(title: "Log out to switch?", text: logOut.confirm, confirm: "Log out")
                         )
@@ -742,7 +742,7 @@ private struct ControlServer: View {
 }
 
 private func relayMode(_ relay: Bool) -> DeviceRequest {
-    DeviceRequest(method: .PUT, path: "/api/stream/webrtc-mode", body: deviceBody(["relay": relay ? "true" : "false"]))
+    DeviceRequest(method: .PUT, path: "/api/v1/settings/webrtc-relay", body: deviceBody(["relay": relay ? "true" : "false"]))
 }
 
 private struct RelaySection: View {
@@ -795,7 +795,7 @@ private struct IceEditor: View {
         Task { @MainActor in
             guard let servers = await iceServerLines(sent) else { return }
             _ = await action.run(
-                DeviceRequest(method: .PUT, path: "/api/stream/webrtc-ice-servers", body: deviceBody(["servers": servers])),
+                DeviceRequest(method: .PUT, path: "/api/v1/settings/webrtc-ice-servers", body: deviceBody(["servers": servers])),
                 success: "Servers saved.",
                 notice: notice
             )

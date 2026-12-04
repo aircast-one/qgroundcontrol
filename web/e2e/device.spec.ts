@@ -139,7 +139,7 @@ test('a device page tracks what the pilot boxes with the device tracker', async 
   await device.mouse.down();
   await device.mouse.move(at.x + 30, at.y + 46, { steps: 5 });
   await device.mouse.up();
-  await expect.poll(async () => (await stats()).tracks.find((sent) => sent.startsWith('PUT /api/streams/e2e/track/visual')) ?? '', { timeout: 30_000 }).toMatch(/"w":0\.\d+/);
+  await expect.poll(async () => (await stats()).tracks.find((sent) => sent.startsWith('PUT /api/v1/cameras/e2e/track/visual')) ?? '', { timeout: 30_000 }).toMatch(/"w":0\.\d+/);
   await expect(device.getByText('car 90%')).toBeVisible();
 });
 
@@ -270,7 +270,7 @@ hosted('an app served elsewhere moves to the https address the device names, so 
   await app.getByRole('button', { name: 'Connect', exact: true }).click();
   await expect(app.getByText('Before you fly')).toBeVisible({ timeout: 30_000 });
   await expect(app.getByText(SECURE, { exact: true })).toBeVisible();
-  await expect.poll(async () => (await stats()).secure, { timeout: 30_000 }).toContain('/api/views/aircraft/events');
+  await expect.poll(async () => (await stats()).secure, { timeout: 30_000 }).toContain('/api/v1/views/aircraft/events');
   await Promise.all([app.waitForEvent('load'), app.getByRole('button', { name: 'Disconnect' }).click()]);
 });
 

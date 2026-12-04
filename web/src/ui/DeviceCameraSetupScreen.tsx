@@ -52,7 +52,7 @@ const CameraSetup = ({ camera, opened, onOpen, onOpenFrom, onClose }: { camera: 
               {setup.radio.form ? (
                 <DeviceForm
                   method="PUT"
-                  path={`/api/streams/${name}/wfb`}
+                  path={`/api/v1/cameras/${name}/radio`}
                   submit="Save"
                   success={`${name} is now going over the radio.`}
                   note="Takes effect immediately — no restart."
@@ -72,7 +72,7 @@ const CameraSetup = ({ camera, opened, onOpen, onOpenFrom, onClose }: { camera: 
                   <ActionButton
                     label="Stop"
                     tonal={false}
-                    request={{ method: 'DELETE', path: `/api/streams/${name}/wfb` }}
+                    request={{ method: 'DELETE', path: `/api/v1/cameras/${name}/radio` }}
                     success={`Stopped sending ${name} over the radio.`}
                     confirm={{
                       title: 'Stop the radio',
@@ -102,7 +102,7 @@ const CameraSetup = ({ camera, opened, onOpen, onOpenFrom, onClose }: { camera: 
               ))}
               <DeviceForm
                 method="POST"
-                path="/api/share"
+                path="/api/v1/shares"
                 submit="Create link"
                 success="Share link created."
                 note="The link opens on a page that is the picture and nothing else — no settings, no addresses."
@@ -123,8 +123,8 @@ const CameraSetup = ({ camera, opened, onOpen, onOpenFrom, onClose }: { camera: 
               <DeviceSwitchRow
                 title={`Draw detection boxes for ${name}`}
                 checked={setup.detect.on}
-                on={{ method: 'PUT', path: `/api/streams/${name}/detect` }}
-                off={{ method: 'DELETE', path: `/api/streams/${name}/detect` }}
+                on={{ method: 'PUT', path: `/api/v1/cameras/${name}/detection` }}
+                off={{ method: 'DELETE', path: `/api/v1/cameras/${name}/detection` }}
                 success={`Detection turned on for ${name}.`}
                 offSuccess={`Detection turned off for ${name}.`}
               />
@@ -143,8 +143,8 @@ const CameraSetup = ({ camera, opened, onOpen, onOpenFrom, onClose }: { camera: 
               <DeviceSwitchRow
                 title={`Record ${name} to disk`}
                 checked={setup.record.on}
-                on={{ method: 'PUT', path: `/api/streams/${name}/record` }}
-                off={{ method: 'DELETE', path: `/api/streams/${name}/record` }}
+                on={{ method: 'PUT', path: `/api/v1/cameras/${name}/recording` }}
+                off={{ method: 'DELETE', path: `/api/v1/cameras/${name}/recording` }}
                 success={`Recording turned on for ${name}.`}
                 offSuccess={`Recording turned off for ${name} — download it under Settings → Recordings.`}
               />
@@ -172,14 +172,14 @@ const CameraSetup = ({ camera, opened, onOpen, onOpenFrom, onClose }: { camera: 
                   <>
                     <DeviceText text="Tracking from QGroundControl steers the gimbal from this camera's picture. Only one camera can be on the gimbal — naming another one moves tracking there." />
                     <Row>
-                      <ActionButton label="Not this camera" tonal={false} request={{ method: 'DELETE', path: `/api/streams/${name}/gimbal/owner` }} success={`Tracking turned off for ${name}.`} />
+                      <ActionButton label="Not this camera" tonal={false} request={{ method: 'DELETE', path: `/api/v1/cameras/${name}/gimbal/owner` }} success={`Tracking turned off for ${name}.`} />
                     </Row>
                   </>
                 ) : (
                   <>
                     <DeviceText text="This device has a gimbal, but it is not this camera's, so QGroundControl cannot track from this picture. Say it is the gimbal camera to track from it." />
                     <Row>
-                      <ActionButton label="This is the gimbal camera" request={{ method: 'PUT', path: `/api/streams/${name}/gimbal/owner` }} success={`${name} is now the gimbal camera.`} />
+                      <ActionButton label="This is the gimbal camera" request={{ method: 'PUT', path: `/api/v1/cameras/${name}/gimbal/owner` }} success={`${name} is now the gimbal camera.`} />
                     </Row>
                   </>
                 )}
@@ -192,7 +192,7 @@ const CameraSetup = ({ camera, opened, onOpen, onOpenFrom, onClose }: { camera: 
         <ActionButton
           label="Remove this camera"
           tonal={false}
-          request={{ method: 'DELETE', path: `/api/streams/${name}` }}
+          request={{ method: 'DELETE', path: `/api/v1/cameras/${name}` }}
           success={`Camera ${name} removed.`}
           confirm={{
             title: 'Remove camera',
@@ -229,7 +229,7 @@ const WatchBody = ({ camera, onOpen }: { camera: CameraView; onOpen: Open }) => 
             <ActionButton
               label="Disconnect"
               tonal={false}
-              request={{ method: 'DELETE', path: `/api/stream/sfu/${name}/cloud` }}
+              request={{ method: 'DELETE', path: `/api/v1/cameras/${name}/destinations/cloud` }}
               success={`${name} disconnected from the cloud.`}
               confirm={{
                 title: 'Disconnect from the cloud',
@@ -243,7 +243,7 @@ const WatchBody = ({ camera, onOpen }: { camera: CameraView; onOpen: Open }) => 
         <>
           <DeviceText text="Optional: a watch page on the Aircast cloud, reachable from outside this network." />
           <Row>
-            <ActionButton label="Connect to cloud" request={{ method: 'POST', path: `/api/stream/sfu/${name}/cloud` }} success={`Connecting ${name} to the Aircast cloud…`} />
+            <ActionButton label="Connect to cloud" request={{ method: 'POST', path: `/api/v1/cameras/${name}/destinations/cloud` }} success={`Connecting ${name} to the Aircast cloud…`} />
           </Row>
         </>
       ) : (
@@ -268,7 +268,7 @@ const STOP_LABELS: Readonly<Record<string, string>> = {
 
 const ServerBody = ({ camera, dest, onOpen }: { camera: CameraView; dest: ServerDest; onOpen: Open }) => {
   const { name } = camera;
-  const path = `/api/stream/sfu/${name}/${dest.kind}`;
+  const path = `/api/v1/cameras/${name}/destinations/${dest.kind}`;
   const label = STOP_LABELS[dest.kind] ?? dest.kind;
   return (
     <>
@@ -367,7 +367,7 @@ const CloudflareForm = ({ name, dest }: { name: string; dest: ServerDest }) => {
   const urlRefused = action.refusal?.field === 'url';
   const save = () =>
     void action
-      .run({ method: 'PUT', path: `/api/stream/sfu/${name}/cloudflare`, body: { url: cloudflareTarget(app, track), secret } }, `Publishing ${name} to Cloudflare.`)
+      .run({ method: 'PUT', path: `/api/v1/cameras/${name}/destinations/cloudflare`, body: { url: cloudflareTarget(app, track), secret } }, `Publishing ${name} to Cloudflare.`)
       .then((done) => (done ? draft.accept({ app, secret, track }) : undefined));
   return (
     <div className="flex flex-col gap-3 px-list py-2">
@@ -420,7 +420,7 @@ const ShareRow = ({ link }: { link: ShareLink }) =>
         <ActionButton
           label="Turn off"
           tonal={false}
-          request={{ method: 'DELETE', path: `/api/share/${link.id}` }}
+          request={{ method: 'DELETE', path: `/api/v1/shares/${link.id}` }}
           success="Link turned off."
           confirm={{
             title: 'Turn off this link',

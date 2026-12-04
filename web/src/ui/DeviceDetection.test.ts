@@ -49,6 +49,6 @@ describe('DeviceDetectionTest', () => {
   });
 
   it('a model name is escaped into its path', () => {
-    expect(modelPath('aerial v2')).toBe('/api/detect/models/aerial%20v2');
+    expect(modelPath('aerial v2')).toBe('/api/v1/detection/models/aerial%20v2');
   });
 });

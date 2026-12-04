@@ -38,8 +38,8 @@ const SCAN_FAILED_NOTE: &str = "Couldn't reach this device to run the scan — c
 const NO_ANSWER_CHECKLIST: &str = "No camera answered — check it, then scan again";
 const ALL_ADDED: &str = "Every camera that answered is already set up on this device — a newly plugged-in one has not answered yet.";
 const VERIFYING: &str = "Verifying the stream is live…";
-const SCAN_PORTS_PATH: &str = "/api/streams/scan/ports";
-const SCAN_PATH: &str = "/api/streams/scan";
+const SCAN_PORTS_PATH: &str = "/api/v1/cameras/scan/ports";
+const SCAN_PATH: &str = "/api/v1/cameras/scan";
 const VERIFY_ATTEMPTS: usize = 10;
 const VERIFY_POLL: Duration = Duration::from_millis(1500);
 const PORT_UP_ATTEMPTS: usize = 15;
@@ -1181,7 +1181,7 @@ async fn set_port_address(device: &impl Device, iface: &str, address: &str) -> O
     let answer = device
         .ask(
             "POST",
-            "/api/setup/camera/port",
+            "/api/v1/setup/camera/port",
             Some(json!({ "interface": iface, "address": address })),
         )
         .await;
@@ -1350,7 +1350,7 @@ async fn set_up_template(device: &impl Device, id: u64, template: Template, ifac
         let answer = device
             .ask(
                 "PUT",
-                "/api/gimbal/config",
+                "/api/v1/settings/gimbal",
                 Some(json!({ "vendor": template.gimbal, "cameraAddr": template.gimbal_addr })),
             )
             .await;
@@ -1401,7 +1401,7 @@ async fn apply(device: &impl Device, id: u64, job: u64, setup: Setup) {
     let answer = device
         .ask(
             "POST",
-            "/api/setup/camera",
+            "/api/v1/setup/camera",
             Some(json!({
                 "name": setup.camera,
                 "new": fresh,
@@ -1426,7 +1426,7 @@ async fn apply(device: &impl Device, id: u64, job: u64, setup: Setup) {
         return;
     }
     let path = format!(
-        "/api/setup/camera/status?source={}&name={}",
+        "/api/v1/setup/camera?source={}&name={}",
         query(&setup.rtsp),
         query(&setup.camera)
     );
@@ -2833,7 +2833,7 @@ mod tests {
         let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         let id = begin(wizard(true));
         let device = scripted(vec![(
-            "POST /api/streams/scan",
+            "POST /api/v1/cameras/scan",
             answered(json!({
                 "cameras": [{ "host": "192.168.8.10", "url": "rtsp://192.168.8.10:554/stream1", "pathFound": true }],
                 "ports": [{ "interface": "eth0", "label": "Ethernet port (eth0)", "type": "ethernet", "state": "searched", "subnet": "192.168.8.0/24", "checked": 253 }],
@@ -2875,7 +2875,7 @@ mod tests {
             templates: vec![siyi(), hikvision()],
             ..wizard(true)
         });
-        let device = scripted(vec![("POST /api/streams/scan", answered(pi4_scan()))]);
+        let device = scripted(vec![("POST /api/v1/cameras/scan", answered(pi4_scan()))]);
         quietly(scan(&device, id, true));
         let view = shown();
         assert_eq!(
@@ -2908,7 +2908,7 @@ mod tests {
             "{}",
             view["templates"]
         );
-        let dark = scripted(vec![("POST /api/streams/scan", answered(pi4_scan()))]);
+        let dark = scripted(vec![("POST /api/v1/cameras/scan", answered(pi4_scan()))]);
         quietly(rescan(&dark, id));
         assert_eq!(
             (dark.asked.borrow().len(), dark.paused.get()),
@@ -2926,26 +2926,26 @@ mod tests {
             { "interface": "eth1", "type": "ethernet", "state": "searched", "subnet": "10.42.255.0/24" },
         ]);
         let device = scripted(vec![
-            ("GET /api/streams/scan/ports", ports_answer(both)),
-            ("POST /api/setup/camera/port", answered(json!({}))),
+            ("GET /api/v1/cameras/scan/ports", ports_answer(both)),
+            ("POST /api/v1/setup/camera/port", answered(json!({}))),
             (
-                "GET /api/streams/scan/ports",
+                "GET /api/v1/cameras/scan/ports",
                 ports_answer(
                     json!([{ "interface": "eth1", "type": "ethernet", "state": "searched", "subnet": "192.168.144.0/24" }]),
                 ),
             ),
             (
-                "POST /api/streams/scan",
+                "POST /api/v1/cameras/scan",
                 answered(
                     json!({ "cameras": [{ "host": "192.168.144.25", "url": "rtsp://192.168.144.25:8554/main.264", "pathFound": true }], "ports": [] }),
                 ),
             ),
-            ("PUT /api/gimbal/config", answered(json!({}))),
+            ("PUT /api/v1/settings/gimbal", answered(json!({}))),
         ]);
         quietly(set_up_template(&device, id, siyi(), "eth1".into()));
         assert_eq!(
             device.asked.borrow()[1],
-            r#"POST /api/setup/camera/port {"address":"192.168.144.2/24","interface":"eth1"}"#
+            r#"POST /api/v1/setup/camera/port {"address":"192.168.144.2/24","interface":"eth1"}"#
         );
         assert_eq!(shown()["template"]["camera"]["host"], "192.168.144.25");
     }
@@ -2955,7 +2955,7 @@ mod tests {
         let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         let id = begin(wizard(true));
         let device = scripted(vec![(
-            "POST /api/streams/scan",
+            "POST /api/v1/cameras/scan",
             answered(json!({
                 "cameras": [],
                 "ports": [{ "interface": "eth0", "label": "Ethernet port (eth0)", "type": "ethernet", "state": "no-carrier" }],
@@ -2983,10 +2983,10 @@ mod tests {
             "ports": [{ "interface": "eth0", "label": "Ethernet port (eth0)", "type": "ethernet", "state": "connected", "subnet": "192.168.8.2/24" }],
         }));
         let device = scripted(vec![
-            ("POST /api/streams/scan", nothing.clone()),
-            ("POST /api/streams/scan", nothing),
+            ("POST /api/v1/cameras/scan", nothing.clone()),
+            ("POST /api/v1/cameras/scan", nothing),
             (
-                "POST /api/streams/scan",
+                "POST /api/v1/cameras/scan",
                 answered(json!({
                     "cameras": [{ "host": "192.168.8.10", "url": "rtsp://192.168.8.10:554/stream", "pathFound": true }],
                     "ports": [{ "interface": "eth0", "label": "Ethernet port (eth0)", "type": "ethernet", "state": "connected", "subnet": "192.168.8.2/24" }],
@@ -3018,7 +3018,7 @@ mod tests {
         let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         let id = begin(wizard(false));
         let device = scripted(vec![(
-            "POST /api/streams/scan",
+            "POST /api/v1/cameras/scan",
             answered(
                 json!({ "cameras": [], "ports": [{ "interface": "eth0", "label": "Ethernet port (eth0)", "type": "ethernet", "state": "connected" }] }),
             ),
@@ -3038,19 +3038,19 @@ mod tests {
         let _one = ONE_AT_A_TIME.lock().unwrap_or_else(PoisonError::into_inner);
         let id = begin(wizard(true));
         let device = scripted(vec![
-            ("POST /api/setup/camera/port", answered(json!({}))),
+            ("POST /api/v1/setup/camera/port", answered(json!({}))),
             (
-                "GET /api/streams/scan/ports",
+                "GET /api/v1/cameras/scan/ports",
                 ports_answer(json!([{ "interface": "eth0", "state": "configuring" }])),
             ),
             (
-                "GET /api/streams/scan/ports",
+                "GET /api/v1/cameras/scan/ports",
                 ports_answer(
                     json!([{ "interface": "eth0", "state": "searched", "subnet": "192.168.144.0/24" }]),
                 ),
             ),
             (
-                "POST /api/streams/scan",
+                "POST /api/v1/cameras/scan",
                 answered(json!({ "cameras": [], "ports": [] })),
             ),
         ]);
@@ -3063,16 +3063,16 @@ mod tests {
         assert_eq!(
             device.asked.borrow().as_slice(),
             [
-                r#"POST /api/setup/camera/port {"address":"192.168.144.2/24","interface":"eth0"}"#,
-                "GET /api/streams/scan/ports",
-                "GET /api/streams/scan/ports",
-                "POST /api/streams/scan",
+                r#"POST /api/v1/setup/camera/port {"address":"192.168.144.2/24","interface":"eth0"}"#,
+                "GET /api/v1/cameras/scan/ports",
+                "GET /api/v1/cameras/scan/ports",
+                "POST /api/v1/cameras/scan",
             ]
         );
         assert_eq!(device.paused.get(), 1);
         assert_eq!(shown()["scans"], 1);
         let refused = scripted(vec![(
-            "POST /api/setup/camera/port",
+            "POST /api/v1/setup/camera/port",
             refused_with(json!({ "error": "eth0 is the uplink" })),
         )]);
         quietly(fix_port(&refused, id, "eth0".into(), "10.0.0.2/24".into()));
@@ -3088,25 +3088,25 @@ mod tests {
         let id = begin(wizard(true));
         let device = scripted(vec![
             (
-                "GET /api/streams/scan/ports",
+                "GET /api/v1/cameras/scan/ports",
                 ports_answer(
                     json!([{ "interface": "eth0", "type": "ethernet", "state": "searched", "subnet": "192.168.8.0/24" }]),
                 ),
             ),
-            ("POST /api/setup/camera/port", answered(json!({}))),
+            ("POST /api/v1/setup/camera/port", answered(json!({}))),
             (
-                "GET /api/streams/scan/ports",
+                "GET /api/v1/cameras/scan/ports",
                 ports_answer(
                     json!([{ "interface": "eth0", "type": "ethernet", "state": "searched", "subnet": "192.168.144.0/24" }]),
                 ),
             ),
             (
-                "POST /api/streams/scan",
+                "POST /api/v1/cameras/scan",
                 answered(
                     json!({ "cameras": [{ "host": "192.168.144.25", "url": "rtsp://192.168.144.25:8554/main.264", "pathFound": true }], "ports": [] }),
                 ),
             ),
-            ("PUT /api/gimbal/config", refused_with(json!({}))),
+            ("PUT /api/v1/settings/gimbal", refused_with(json!({}))),
         ]);
         quietly(set_up_template(&device, id, siyi(), String::new()));
         let view = shown();
@@ -3126,10 +3126,10 @@ mod tests {
             json!({ "n": 1, "text": "Gimbal control was not switched to this camera — The device refused (422)." })
         );
         assert!(device.asked.borrow()[4].starts_with(
-            r#"PUT /api/gimbal/config {"cameraAddr":"192.168.144.25:37260","vendor":"siyi"}"#
+            r#"PUT /api/v1/settings/gimbal {"cameraAddr":"192.168.144.25:37260","vendor":"siyi"}"#
         ));
         let held = scripted(vec![(
-            "GET /api/streams/scan/ports",
+            "GET /api/v1/cameras/scan/ports",
             ports_answer(json!([
                 { "interface": "wlan0", "type": "wi-fi", "subnet": "192.168.144.0/24", "isUplink": true, "label": "Wi-Fi (wlan0)" },
                 { "interface": "eth0", "type": "ethernet", "state": "no-address" },
@@ -3159,7 +3159,7 @@ mod tests {
         );
         quietly(set_up_template(
             &scripted(vec![(
-                "GET /api/streams/scan/ports",
+                "GET /api/v1/cameras/scan/ports",
                 ports_answer(json!([
                     { "interface": "wlan0", "type": "wi-fi", "isUplink": true, "label": "Wi-Fi (wlan0)" },
                     { "interface": "usb0", "type": "ethernet", "isUplink": true, "label": "Ethernet port (usb0)" },
@@ -3177,7 +3177,7 @@ mod tests {
         );
         quietly(set_up_template(
             &scripted(vec![(
-                "GET /api/streams/scan/ports",
+                "GET /api/v1/cameras/scan/ports",
                 ports_answer(json!([
                     { "interface": "wlan0", "type": "wi-fi", "isUplink": true, "label": "Wi-Fi (wlan0)" },
                 ])),
@@ -3204,9 +3204,9 @@ mod tests {
             transport: "auto".into(),
             ..Setup::default()
         };
-        let status = "GET /api/setup/camera/status?source=rtsp%3A%2F%2F192.168.8.10%3A554%2Fstream1&name=cam2";
+        let status = "GET /api/v1/setup/camera?source=rtsp%3A%2F%2F192.168.8.10%3A554%2Fstream1&name=cam2";
         let device = scripted(vec![
-            ("POST /api/setup/camera", answered(json!({}))),
+            ("POST /api/v1/setup/camera", answered(json!({}))),
             (
                 status,
                 answered(json!({ "state": "starting", "reason": "connecting" })),
@@ -3224,7 +3224,7 @@ mod tests {
             json!({ "n": 1, "text": "Camera cam2 added." })
         );
         let again = scripted(vec![
-            ("POST /api/setup/camera", answered(json!({}))),
+            ("POST /api/v1/setup/camera", answered(json!({}))),
             (
                 status,
                 answered(
@@ -3251,7 +3251,7 @@ mod tests {
             )
         );
         let silent = scripted(vec![
-            ("POST /api/setup/camera", answered(json!({}))),
+            ("POST /api/v1/setup/camera", answered(json!({}))),
             (
                 status,
                 answered(json!({ "state": "starting", "reason": "no packets yet" })),
@@ -3268,7 +3268,7 @@ mod tests {
             (Some("failed"), Some("no packets yet"), Some("retry"))
         );
         let moved = scripted(vec![
-            ("POST /api/setup/camera", answered(json!({}))),
+            ("POST /api/v1/setup/camera", answered(json!({}))),
             (
                 status,
                 answered(
@@ -3284,7 +3284,7 @@ mod tests {
         );
         assert_eq!(shown()["apply"]["lead"], "scan");
         let unplugged = scripted(vec![
-            ("POST /api/setup/camera", answered(json!({}))),
+            ("POST /api/v1/setup/camera", answered(json!({}))),
             (
                 status,
                 answered(
@@ -3307,7 +3307,7 @@ mod tests {
             (Some("failed"), Some("no cable"), Some("cable"))
         );
         let refused = scripted(vec![(
-            "POST /api/setup/camera",
+            "POST /api/v1/setup/camera",
             refused_with(json!({ "error": "That name is taken", "field": "name" })),
         )]);
         quietly(apply(&refused, id, 0, setup.clone()));
@@ -3321,7 +3321,7 @@ mod tests {
         quietly(apply(&scripted(vec![]), id, 0, setup.clone()));
         assert_eq!(shown()["apply"]["text"], "Network error — try again.");
         restart();
-        let stale = scripted(vec![("POST /api/setup/camera", answered(json!({})))]);
+        let stale = scripted(vec![("POST /api/v1/setup/camera", answered(json!({})))]);
         quietly(apply(&stale, id, 0, setup));
         assert_eq!(
             shown()["apply"]["state"],

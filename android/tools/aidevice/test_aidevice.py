@@ -96,7 +96,7 @@ class Api(unittest.TestCase):
         self.device.boxes, self.device.frames, self.device.captured = [box(0.4, 0.4, id=9)], 1, 0.0
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), serving(self.device))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
-        self.base = f"http://127.0.0.1:{self.server.server_address[1]}/api/streams/sim"
+        self.base = f"http://127.0.0.1:{self.server.server_address[1]}/api/v1/cameras/sim"
 
     def tearDown(self):
         self.server.shutdown()

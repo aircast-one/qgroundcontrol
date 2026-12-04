@@ -29,7 +29,7 @@ describe('DeviceSelect', () => {
   });
 });
 
-const RECORD = '/api/streams/cam2/record';
+const RECORD = '/api/v1/cameras/cam2/recording';
 
 const recordSwitch = (checked: boolean) => (
   <DeviceSwitchRow title="Record to disk" checked={checked} on={{ method: 'PUT', path: RECORD }} off={{ method: 'DELETE', path: RECORD }} success="Recording on." offSuccess="Recording off." />
@@ -110,7 +110,7 @@ describe('DeviceSwitchRow', () => {
 const apnForm = (apn: string, metered = 'no') => (
   <DeviceForm
     method="PUT"
-    path="/api/network/cellular"
+    path="/api/v1/network/cellular"
     submit="Save"
     fields={[
       { name: 'apn', label: 'APN', value: apn },
@@ -133,7 +133,7 @@ describe('DeviceForm', () => {
 
     type('telenor');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(call).toHaveBeenCalledWith('PUT', '/api/network/cellular', { apn: 'telenor', metered: 'no' }));
+    await waitFor(() => expect(call).toHaveBeenCalledWith('PUT', '/api/v1/network/cellular', { apn: 'telenor', metered: 'no' }));
     rerender(apnForm('internet'));
     expect(apnField().value).toBe('telenor');
 
@@ -159,7 +159,7 @@ describe('DeviceForm', () => {
 
   it('a create form starts empty again once the device accepts it', async () => {
     call.mockResolvedValue(null);
-    render(<DeviceForm method="POST" path="/api/share" submit="Create link" fields={[{ name: 'label', label: 'Who is it for', value: '' }]} />);
+    render(<DeviceForm method="POST" path="/api/v1/shares" submit="Create link" fields={[{ name: 'label', label: 'Who is it for', value: '' }]} />);
 
     fireEvent.change(screen.getByRole('textbox', { name: 'Who is it for' }), { target: { value: 'command post' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create link' }));

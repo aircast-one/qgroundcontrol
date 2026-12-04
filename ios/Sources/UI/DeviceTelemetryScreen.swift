@@ -91,7 +91,7 @@ private struct MavlinkEditor: View {
         Task { @MainActor in
             guard let saved = await endpointEditor(schemes, rows, stored) else { return }
             _ = await action.run(
-                DeviceRequest(method: .PUT, path: "/api/telemetry/config", body: deviceBody(["endpoints": saved.endpoints, "baud": baud])),
+                DeviceRequest(method: .PUT, path: "/api/v1/settings/telemetry", body: deviceBody(["endpoints": saved.endpoints, "baud": baud])),
                 success: "MAVLink settings applied.",
                 notice: notice
             )
@@ -213,7 +213,7 @@ private struct GimbalSection: View {
                     DeviceField(name: "mavlinkAddr", label: "MAVLink endpoint", value: gimbal.mavlinkAddr, placeholder: "127.0.0.1:14550", keyboard: .uri),
                 ],
                 method: .PUT,
-                path: "/api/gimbal/config",
+                path: "/api/v1/settings/gimbal",
                 submit: "Save",
                 success: "Gimbal settings applied.",
                 note: "Takes effect on save — no reboot. Changing the make resets the model and address to that make's defaults if the old ones do not fit."
@@ -233,8 +233,8 @@ private struct DropperSection: View {
             DeviceSwitchRow(
                 title: dropper.switchLabel,
                 checked: dropper.on,
-                on: DeviceRequest(method: .PUT, path: "/api/dropper/config", body: .object(["enabled": .bool(true)])),
-                off: DeviceRequest(method: .PUT, path: "/api/dropper/config", body: .object(["enabled": .bool(false)])),
+                on: DeviceRequest(method: .PUT, path: "/api/v1/settings/dropper", body: .object(["enabled": .bool(true)])),
+                off: DeviceRequest(method: .PUT, path: "/api/v1/settings/dropper", body: .object(["enabled": .bool(false)])),
                 detail: dropper.detail,
                 success: "Dropper on.",
                 offSuccess: "Dropper off."

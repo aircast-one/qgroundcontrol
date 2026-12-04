@@ -169,7 +169,7 @@ private:
     /// Apply a validated aircast-qgc:// deep link to the video settings.
     void _applyDeepLink(const QUrl &url);
 
-    /// Fetch /api/stream/config and /api/telemetry/config from an aircastd
+    /// Fetch /api/v1/settings/media and /api/v1/settings/telemetry from an aircastd
     /// device and configure cameras and the telemetry link from them.
     void _setupFromDevice(const QString &host);
     void _fetchDeviceWatchVia(const QString &host, const QJsonObject &config);

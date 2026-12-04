@@ -178,7 +178,7 @@ private fun ModemSection(modem: ModemCard) {
                             DeviceField("metered", "Data usage", sim.metered, options = sim.options),
                         ),
                         method = DeviceMethod.PUT,
-                        path = "/api/network/cellular",
+                        path = "/api/v1/network/cellular",
                         submit = "Save",
                         success = "Cellular settings applied.",
                         note = "Re-dials the modem on save.",
@@ -210,7 +210,7 @@ private fun StarlinkSection(starlink: StarlinkCard) {
                 DeviceForm(
                     fields = listOf(DeviceField("addr", "Dish address", starlink.address.value, placeholder = "192.168.100.1:9200", keyboard = KeyboardType.Uri)),
                     method = DeviceMethod.PUT,
-                    path = "/api/starlink/config",
+                    path = "/api/v1/settings/starlink",
                     submit = "Save",
                     success = "Dish address saved.",
                 )
@@ -225,7 +225,7 @@ private fun StarlinkSection(starlink: StarlinkCard) {
 private fun UseDefaultAddress(fallback: String) {
     if (fallback.isEmpty()) return
     ButtonRow {
-        ActionButton("Use default ($fallback)", DeviceRequest(DeviceMethod.PUT, "/api/starlink/config", JSONObject().put("addr", fallback)), success = "Dish address back to the default.")
+        ActionButton("Use default ($fallback)", DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/starlink", JSONObject().put("addr", fallback)), success = "Dish address back to the default.")
     }
 }
 
@@ -236,7 +236,7 @@ private fun WifiControls(wifi: WifiCard) {
         wifi.saved?.let {
             ActionButton(
                 it.label,
-                DeviceRequest(DeviceMethod.POST, "/api/network/wifi/saved"),
+                DeviceRequest(DeviceMethod.POST, "/api/v1/network/wifi/rejoin"),
                 success = "Joining. If the network doesn't answer, the hotspot comes back.",
                 confirm = ActionConfirm("${it.label}?", it.confirm, "Join"),
             )
@@ -244,7 +244,7 @@ private fun WifiControls(wifi: WifiCard) {
         wifi.hotspot?.let {
             ActionButton(
                 it.label,
-                DeviceRequest(DeviceMethod.POST, "/api/network/wifi/hotspot"),
+                DeviceRequest(DeviceMethod.POST, "/api/v1/network/wifi/hotspot"),
                 success = "Switching to the hotspot. It stays on until the device reboots.",
                 confirm = ActionConfirm("Keep the hotspot on?", it.confirm, "Use hotspot"),
                 tonal = false,
@@ -253,7 +253,7 @@ private fun WifiControls(wifi: WifiCard) {
     }
 }
 
-private fun demoCondition(condition: String): DeviceRequest = DeviceRequest(DeviceMethod.POST, "/api/starlink/demo", JSONObject().put("condition", condition))
+private fun demoCondition(condition: String): DeviceRequest = DeviceRequest(DeviceMethod.PUT, "/api/v1/starlink/demo", JSONObject().put("condition", condition))
 
 @Composable
 private fun DemoDish(demo: StarlinkDemo) {
@@ -293,7 +293,7 @@ private fun RenameForm(uuid: String, name: String) {
         DeviceForm(
             fields = listOf(DeviceField("name", "Connection name", name, placeholder = "e.g. Wired connection 2")),
             method = DeviceMethod.PUT,
-            path = "/api/network/connections/$uuid/name",
+            path = "/api/v1/network/connections/$uuid/name",
             submit = "Rename",
             success = "Connection renamed.",
         )
@@ -336,7 +336,7 @@ private fun InterfacesSection(interfaces: InterfacesCard) {
                     newConnectionField("pin", "SIM PIN", placeholder = "optional", keyboard = KeyboardType.Password),
                 ) + ipv4Fields(interfaces.methods, IPv4Settings("", "", "automatic", "", "", "")),
                 method = DeviceMethod.POST,
-                path = "/api/network/connections",
+                path = "/api/v1/network/connections",
                 submit = "Create",
                 success = "Connection created.",
                 note = "Created inactive unless autoconnect is on — it won't disturb the current uplink.",
@@ -363,7 +363,7 @@ private fun NetLinkRow(link: NetLink, methods: List<DeviceOption>) {
             DeviceForm(
                 fields = ipv4Fields(methods, editor.ipv4),
                 method = DeviceMethod.PUT,
-                path = "/api/network/interfaces/${editor.iface}",
+                path = "/api/v1/network/interfaces/${editor.iface}",
                 submit = "Save",
                 success = "${editor.iface} updated.",
                 note = "Applies immediately.",
@@ -376,13 +376,13 @@ private fun NetLinkRow(link: NetLink, methods: List<DeviceOption>) {
             ButtonRow {
                 ActionButton(
                     "Deactivate",
-                    DeviceRequest(DeviceMethod.POST, "/api/network/connections/${editor.uuid}/deactivate"),
+                    DeviceRequest(DeviceMethod.DELETE, "/api/v1/network/connections/${editor.uuid}/active"),
                     success = "${link.name} deactivated.",
                     confirm = ActionConfirm("Deactivate ${link.name}?", editor.deactivateConfirm, "Deactivate"),
                 )
                 ActionButton(
                     "Delete",
-                    DeviceRequest(DeviceMethod.DELETE, "/api/network/connections/${editor.uuid}"),
+                    DeviceRequest(DeviceMethod.DELETE, "/api/v1/network/connections/${editor.uuid}"),
                     success = "${link.name} deleted.",
                     confirm = ActionConfirm("Delete ${link.name}?", editor.deleteConfirm, "Delete"),
                     tonal = false,
@@ -400,7 +400,7 @@ private fun SavedRow(profile: SavedProfile, methods: List<DeviceOption>) {
             DeviceForm(
                 fields = ipv4Fields(methods, profile.ipv4),
                 method = DeviceMethod.PUT,
-                path = "/api/network/connections/${profile.uuid}/ipv4",
+                path = "/api/v1/network/connections/${profile.uuid}/ipv4",
                 submit = "Save",
                 success = "${profile.name} updated.",
                 note = "Saved to the profile (not activated).",
@@ -409,13 +409,13 @@ private fun SavedRow(profile: SavedProfile, methods: List<DeviceOption>) {
         ButtonRow {
             ActionButton(
                 "Activate",
-                DeviceRequest(DeviceMethod.POST, "/api/network/connections/${profile.uuid}/activate"),
+                DeviceRequest(DeviceMethod.PUT, "/api/v1/network/connections/${profile.uuid}/active"),
                 success = "${profile.name} activated.",
                 confirm = ActionConfirm("Activate ${profile.name}?", profile.activateConfirm, "Activate"),
             )
             ActionButton(
                 "Delete",
-                DeviceRequest(DeviceMethod.DELETE, "/api/network/connections/${profile.uuid}"),
+                DeviceRequest(DeviceMethod.DELETE, "/api/v1/network/connections/${profile.uuid}"),
                 success = "${profile.name} deleted.",
                 confirm = ActionConfirm("Delete ${profile.name}?", profile.deleteConfirm, "Delete"),
                 tonal = false,
@@ -438,7 +438,7 @@ private fun DataSection(data: DataCard) {
                         DeviceField("warnPercent", "Warn at (%)", data.budget.warnPercent, placeholder = "80", keyboard = KeyboardType.Number),
                     ),
                     method = DeviceMethod.PUT,
-                    path = "/api/usage/budget",
+                    path = "/api/v1/settings/data-budget",
                     submit = "Save",
                     success = "Data caps saved.",
                     note = "Warnings alert the ground station; caps never cut the link.",
@@ -524,12 +524,12 @@ internal fun TailscaleSection(tailscale: TailscaleCard) {
         }
         if (tailscale.connect.isNotEmpty() || tailscale.cancel || tailscale.logOut.isNotEmpty()) {
             ButtonRow {
-                if (tailscale.connect.isNotEmpty()) ActionButton(tailscale.connect, DeviceRequest(DeviceMethod.POST, "/api/tailscale/connection"))
-                if (tailscale.cancel) ActionButton("Cancel sign-in", DeviceRequest(DeviceMethod.POST, "/api/tailscale/connection/cancel"), success = "Sign-in cancelled.", tonal = false)
+                if (tailscale.connect.isNotEmpty()) ActionButton(tailscale.connect, DeviceRequest(DeviceMethod.POST, "/api/v1/tailscale/connection"))
+                if (tailscale.cancel) ActionButton("Cancel sign-in", DeviceRequest(DeviceMethod.POST, "/api/v1/tailscale/connection/cancel"), success = "Sign-in cancelled.", tonal = false)
                 if (tailscale.logOut.isNotEmpty()) {
                     ActionButton(
                         "Log out",
-                        DeviceRequest(DeviceMethod.DELETE, "/api/tailscale/connection"),
+                        DeviceRequest(DeviceMethod.DELETE, "/api/v1/tailscale/connection"),
                         success = "Logged out of Tailscale.",
                         confirm = ActionConfirm("Log out of the tailnet?", tailscale.logOut, "Log out"),
                     )
@@ -551,7 +551,7 @@ private fun ControlServer(control: TailscaleControl) {
                     DeviceField("authKey", "Auth key — device joins automatically, no sign-in", "", placeholder = control.authKeyPlaceholder, keyboard = KeyboardType.Password),
                 ),
                 method = DeviceMethod.PUT,
-                path = "/api/tailscale/control",
+                path = "/api/v1/settings/tailscale",
                 submit = "Save",
                 success = "Control server saved.",
             )
@@ -560,7 +560,7 @@ private fun ControlServer(control: TailscaleControl) {
             ButtonRow {
                 ActionButton(
                     "Remove auth key",
-                    DeviceRequest(DeviceMethod.DELETE, "/api/tailscale/control/authkey"),
+                    DeviceRequest(DeviceMethod.DELETE, "/api/v1/settings/tailscale/authkey"),
                     success = "Auth key removed.",
                     confirm = ActionConfirm("Remove the auth key?", "Remove the saved auth key? Switching will then need an interactive sign-in over the LAN.", "Remove"),
                     tonal = false,
@@ -574,7 +574,7 @@ private fun ControlServer(control: TailscaleControl) {
                 control.switchTo?.let { switchTo ->
                     ActionButton(
                         switchTo.label,
-                        DeviceRequest(DeviceMethod.POST, "/api/tailscale/switch"),
+                        DeviceRequest(DeviceMethod.POST, "/api/v1/tailscale/switch"),
                         success = "Switching… if it fails it rolls back automatically.",
                         confirm = ActionConfirm("${switchTo.label}?", switchTo.confirm, "Switch"),
                     )
@@ -582,7 +582,7 @@ private fun ControlServer(control: TailscaleControl) {
                 control.logOutToSwitch?.let { logOut ->
                     ActionButton(
                         logOut.label,
-                        DeviceRequest(DeviceMethod.DELETE, "/api/tailscale/connection"),
+                        DeviceRequest(DeviceMethod.DELETE, "/api/v1/tailscale/connection"),
                         success = "Logged out — now connect to finish switching.",
                         confirm = ActionConfirm("Log out to switch?", logOut.confirm, "Log out"),
                     )
@@ -593,7 +593,7 @@ private fun ControlServer(control: TailscaleControl) {
     }
 }
 
-private fun relayMode(relay: Boolean): DeviceRequest = DeviceRequest(DeviceMethod.PUT, "/api/stream/webrtc-mode", JSONObject().put("relay", relay.toString()))
+private fun relayMode(relay: Boolean): DeviceRequest = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/webrtc-relay", JSONObject().put("relay", relay.toString()))
 
 @Composable
 private fun RelaySection(relay: RelayCard) {
@@ -664,7 +664,7 @@ private fun IceEditor(servers: List<IceServer>) {
         }
         action.refusal?.let { Text(it.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         FilledTonalButton(
-            onClick = { scope.launch { iceServerLines(rows)?.let { servers -> action.run(DeviceRequest(DeviceMethod.PUT, "/api/stream/webrtc-ice-servers", JSONObject().put("servers", servers)), "Servers saved.") } } },
+            onClick = { scope.launch { iceServerLines(rows)?.let { servers -> action.run(DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/webrtc-ice-servers", JSONObject().put("servers", servers)), "Servers saved.") } } },
             enabled = !action.busy,
         ) { Text("Save servers") }
         Text(

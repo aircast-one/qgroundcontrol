@@ -56,8 +56,8 @@ const CamerasSection = ({ cameras, onOpen }: { cameras: readonly DetectCamera[];
           title={`Draw boxes on ${camera.name}`}
           detail={camera.status.text}
           checked={camera.on}
-          on={{ method: 'PUT', path: `/api/streams/${camera.name}/detect` }}
-          off={{ method: 'DELETE', path: `/api/streams/${camera.name}/detect` }}
+          on={{ method: 'PUT', path: `/api/v1/cameras/${camera.name}/detection` }}
+          off={{ method: 'DELETE', path: `/api/v1/cameras/${camera.name}/detection` }}
           success={`Detection turned on for ${camera.name}.`}
           offSuccess={`Detection turned off for ${camera.name}.`}
         />
@@ -106,7 +106,7 @@ const ModelRow = ({ model }: { model: DetectModel }) => (
       <DeviceBadgeText badge={{ level: DeviceLevel.Ready, text: 'Active' }} />
     ) : (
       <span className="flex items-center gap-1">
-        <ActionButton label="Use" request={{ method: 'PUT', path: '/api/stream/detect/settings', body: { hef: model.path } }} success="Model switched — detection restarts on the new model." />
+        <ActionButton label="Use" request={{ method: 'PUT', path: '/api/v1/settings/detection', body: { hef: model.path } }} success="Model switched — detection restarts on the new model." />
         <ActionButton
           label="Delete"
           tonal={false}

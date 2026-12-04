@@ -32,8 +32,8 @@ const NO_ANSWER: &str = "The device did not answer.";
 const NOT_CONNECTED: &str = "No Aircast device is connected.";
 const TYPE_AN_ADDRESS: &str = "Type an address like 192.168.1.100 or falcon.local.";
 const ACCEPT_JSON: (&str, &str) = ("Accept", "application/json");
-pub const HOME_VIEW: &str = "/api/views/aircraft";
-const SECURE_ORIGIN: &str = "/api/tls";
+pub const HOME_VIEW: &str = "/api/v1/views/aircraft";
+const SECURE_ORIGIN: &str = "/api/v1/tls";
 
 #[derive(Default)]
 struct Page {
@@ -241,7 +241,7 @@ pub fn event_view(line: &str) -> Option<Value> {
 }
 
 fn events_url(origin: &str, page: &str) -> String {
-    format!("{origin}/api/views/{page}/events")
+    format!("{origin}/api/v1/views/{page}/events")
 }
 
 pub fn device_view(_backend: &dyn Backend, args: &[String]) -> Value {
@@ -822,8 +822,8 @@ mod tests {
     #[test]
     fn only_paths_on_the_device_itself_are_reached() {
         assert_eq!(
-            resolve("http://10.0.0.5", "/api/streams/front/record").as_deref(),
-            Some("http://10.0.0.5/api/streams/front/record")
+            resolve("http://10.0.0.5", "/api/v1/cameras/front/recording").as_deref(),
+            Some("http://10.0.0.5/api/v1/cameras/front/recording")
         );
         assert_eq!(
             resolve("http://10.0.0.5", "//evil.example/x"),
@@ -973,33 +973,33 @@ mod tests {
             asked
                 .recv()
                 .unwrap()
-                .starts_with("GET /api/views/aircraft ")
+                .starts_with("GET /api/v1/views/aircraft ")
         );
-        assert!(asked.recv().unwrap().starts_with("GET /api/tls "));
+        assert!(asked.recv().unwrap().starts_with("GET /api/v1/tls "));
         assert_eq!(lock().origin(), origin);
         assert_eq!(
-            run(CALL, r#"["PUT","/api/streams/front/record",{"on":true}]"#)["ok"],
+            run(CALL, r#"["PUT","/api/v1/cameras/front/recording",{"on":true}]"#)["ok"],
             true
         );
         assert_eq!(
             asked.recv().unwrap(),
-            "PUT /api/streams/front/record HTTP/1.1\n{\"on\":true}"
+            "PUT /api/v1/cameras/front/recording HTTP/1.1\n{\"on\":true}"
         );
-        let refused = run(CALL, r#"["POST","/api/streams",null]"#);
+        let refused = run(CALL, r#"["POST","/api/v1/setup/camera",null]"#);
         assert_eq!(
             (refused["reason"].as_str(), refused["field"].as_str()),
             (Some("Name it first"), Some("name"))
         );
-        assert!(asked.recv().unwrap().starts_with("POST /api/streams "));
+        assert!(asked.recv().unwrap().starts_with("POST /api/v1/setup/camera "));
         assert_eq!(
-            run(READ, r#"["/api/network/wifi/scan"]"#)["result"]["networks"][0]["ssid"],
+            run(READ, r#"["/api/v1/network/wifi/networks"]"#)["result"]["networks"][0]["ssid"],
             "Field"
         );
         assert!(
             asked
                 .recv()
                 .unwrap()
-                .starts_with("GET /api/network/wifi/scan ")
+                .starts_with("GET /api/v1/network/wifi/networks ")
         );
         let model = std::env::temp_dir().join("aircast-device-upload.hef");
         std::fs::write(&model, b"weights").unwrap();
@@ -1007,13 +1007,13 @@ mod tests {
         assert_eq!(
             run(
                 UPLOAD,
-                &json!(["POST", "/api/detect/models", parts]).to_string()
+                &json!(["POST", "/api/v1/detection/models", parts]).to_string()
             )["result"]["switched"],
             true
         );
         let sent = asked.recv().unwrap();
         assert!(
-            sent.starts_with("POST /api/detect/models ")
+            sent.starts_with("POST /api/v1/detection/models ")
                 && sent.contains("filename=\"aircast-device-upload.hef\"")
                 && sent.contains("weights")
                 && sent.contains("name=\"use\"\r\n\r\ntrue"),
@@ -1088,9 +1088,9 @@ mod tests {
             asked
                 .recv()
                 .unwrap()
-                .starts_with("GET /api/views/aircraft ")
+                .starts_with("GET /api/v1/views/aircraft ")
         );
-        assert!(asked.recv().unwrap().starts_with("GET /api/tls "));
+        assert!(asked.recv().unwrap().starts_with("GET /api/v1/tls "));
         assert_eq!(lock().origin(), origin);
         run(DISCONNECT, "[]");
     }

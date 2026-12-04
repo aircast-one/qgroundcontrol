@@ -93,7 +93,7 @@ private fun WifiWizard(reopen: WifiReopen) {
     val scan = {
         scanning = true
         scope.launch {
-            val found = deviceRead("/api/network/wifi/scan", ::parseWifiScan)
+            val found = deviceRead("/api/v1/network/wifi/networks", ::parseWifiScan)
             scanning = false
             scanFailed = found == null
             networks = found
@@ -113,7 +113,7 @@ private fun WifiWizard(reopen: WifiReopen) {
             join = WifiJoinAttempt(attempt, target, "Switching to “$target”…", true)
             joining = true
             scope.launch {
-                val refusal = deviceCall(DeviceMethod.POST, "/api/network/wifi", JSONObject().put("ssid", target).put("psk", psk))
+                val refusal = deviceCall(DeviceMethod.POST, "/api/v1/network/wifi/join", JSONObject().put("ssid", target).put("psk", psk))
                 if (join.attempt == attempt) join = joinOutcome(join, refusal)
             }
         }

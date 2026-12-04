@@ -87,7 +87,7 @@ private struct WifiWizard: View {
     private func scan() {
         scanning = true
         Task { @MainActor in
-            let found = await deviceRead("/api/network/wifi/scan") { parseWifiScan($0) }
+            let found = await deviceRead("/api/v1/network/wifi/networks") { parseWifiScan($0) }
             scanning = false
             scanFailed = found == nil
             networks = found
@@ -110,7 +110,7 @@ private struct WifiWizard: View {
         joining = true
         let body = deviceBody(["ssid": target, "psk": psk])
         Task { @MainActor in
-            let refusal = await deviceCall(.POST, "/api/network/wifi", body)
+            let refusal = await deviceCall(.POST, "/api/v1/network/wifi/join", body)
             if join.attempt == attempt { join = joinOutcome(join, refusal) }
         }
     }

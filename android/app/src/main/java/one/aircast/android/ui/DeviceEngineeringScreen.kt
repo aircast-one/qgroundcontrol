@@ -45,7 +45,7 @@ internal fun DeviceEngineeringScreen(props: DeviceScreenProps) {
     PublishSection(view.publish, props.onOpen)
     DeviceSection("Device logs") {
         DeviceText("Everything every service on this device has logged, gzipped.")
-        ButtonRow { LinkButton(deviceUrl("/api/logs"), "Download logs", icon = R.drawable.ic_download) }
+        ButtonRow { LinkButton(deviceUrl("/api/v1/logs"), "Download logs", icon = R.drawable.ic_download) }
     }
     DiagnosticsSection(view.diagnostics)
 }
@@ -58,7 +58,7 @@ private fun BackendSection(backend: BackendChoice) {
         ButtonRow {
             ActionButton(
                 label = backend.label,
-                request = DeviceRequest(DeviceMethod.PUT, "/api/stream/media-backend", JSONObject(mapOf("backend" to backend.switchTo))),
+                request = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/media-backend", JSONObject(mapOf("backend" to backend.switchTo))),
                 success = backend.success,
                 confirm = ActionConfirm("Restart the device?", backend.confirm, "Switch"),
             )
@@ -122,7 +122,7 @@ private fun SignInEditor(publish: PublishSignIn) {
     val dirty = mode != publish.mode
     val confirm = if (dirty) picked?.confirm.orEmpty() else ""
     val fields = signInFields(publish, mode)
-    val save = { scope.launch { action.run(DeviceRequest(DeviceMethod.PUT, "/api/stream/sfu/oauth", JSONObject(signInBody(publish, mode, edits))), "Publishing sign-in saved.") } }
+    val save = { scope.launch { action.run(DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/cloud-sign-in", JSONObject(signInBody(publish, mode, edits))), "Publishing sign-in saved.") } }
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Column(Modifier.selectableGroup().semantics { contentDescription = "Sign-in method" }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
             publish.modes.map { option ->
@@ -174,8 +174,8 @@ private fun DiagnosticsOfferCard(offer: DiagnosticsOffer) {
         Text(offer.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
         Text(offer.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionButton(offer.accept, DeviceRequest(DeviceMethod.POST, "/api/diagnostics/offer", JSONObject(mapOf("accept" to "true", "endpoint" to offer.endpoint))), success = "Streaming logs to Aircast.")
-            ActionButton(offer.dismiss, DeviceRequest(DeviceMethod.POST, "/api/diagnostics/offer", JSONObject(mapOf("accept" to "false"))), success = "Not sharing logs.", tonal = false)
+            ActionButton(offer.accept, DeviceRequest(DeviceMethod.POST, "/api/v1/diagnostics/sessions", JSONObject(mapOf("accept" to "true", "endpoint" to offer.endpoint))), success = "Streaming logs to Aircast.")
+            ActionButton(offer.dismiss, DeviceRequest(DeviceMethod.POST, "/api/v1/diagnostics/sessions", JSONObject(mapOf("accept" to "false"))), success = "Not sharing logs.", tonal = false)
         }
     }
 }
@@ -189,8 +189,8 @@ private fun DiagnosticsSection(diagnostics: DiagnosticsSettings) {
         DeviceSwitchRow(
             title = "Stream this device's logs",
             checked = diagnostics.streaming,
-            on = DeviceRequest(DeviceMethod.PUT, "/api/diagnostics", JSONObject(mapOf("enabled" to "true"))),
-            off = DeviceRequest(DeviceMethod.PUT, "/api/diagnostics", JSONObject(mapOf("enabled" to "false"))),
+            on = DeviceRequest(DeviceMethod.PUT, "/api/v1/diagnostics", JSONObject(mapOf("enabled" to "true"))),
+            off = DeviceRequest(DeviceMethod.PUT, "/api/v1/diagnostics", JSONObject(mapOf("enabled" to "false"))),
             success = "Streaming logs.",
             offSuccess = "Stopped streaming logs.",
             enabled = diagnostics.canStream,
@@ -232,7 +232,7 @@ private fun DiagnosticsForm(diagnostics: DiagnosticsSettings) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Stored on the device only.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
             FilledTonalButton(
-                onClick = { scope.launch { action.run(DeviceRequest(DeviceMethod.POST, "/api/diagnostics/config", JSONObject(mapOf("endpoint" to endpoint, "token" to token))), "Diagnostics endpoint saved.") } },
+                onClick = { scope.launch { action.run(DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/diagnostics", JSONObject(mapOf("endpoint" to endpoint, "token" to token))), "Diagnostics endpoint saved.") } },
                 enabled = !action.busy,
             ) { Text("Save") }
         }

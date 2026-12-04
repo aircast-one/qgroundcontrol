@@ -140,7 +140,7 @@ mod probing {
     use std::sync::{Mutex, MutexGuard, Once, PoisonError};
     use std::time::Duration;
 
-    const TLS_ORIGIN: &str = "/api/tls";
+    const TLS_ORIGIN: &str = "/api/v1/tls";
     const EVERY_MS: u64 = 15_000;
     const PROBE_TIMEOUT: Duration = Duration::from_secs(3);
     const ANNOUNCE_PORT: u16 = 14590;

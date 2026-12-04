@@ -392,7 +392,7 @@ fn claim(share: &Share) -> bool {
 }
 
 fn start_args(share: &Share) -> String {
-    json!(["POST", "/api/renders", { "camera": share[0], "from": share[1], "to": share[2] }])
+    json!(["POST", "/api/v1/renders", { "camera": share[0], "from": share[1], "to": share[2] }])
         .to_string()
 }
 
@@ -400,7 +400,7 @@ fn read_args(id: &str) -> String {
     let segment = url::form_urlencoded::byte_serialize(id.as_bytes())
         .collect::<String>()
         .replace('+', "%20");
-    json!([format!("/api/renders/{segment}")]).to_string()
+    json!([format!("/api/v1/renders/{segment}")]).to_string()
 }
 
 #[cfg(not(target_family = "wasm"))]
@@ -927,10 +927,10 @@ mod tests {
         assert_eq!(
             sent.into_inner(),
             vec![
-                r#"device.call ["POST","/api/renders",{"camera":"followed","from":"a","to":"b"}]"#
+                r#"device.call ["POST","/api/v1/renders",{"camera":"followed","from":"a","to":"b"}]"#
                     .to_string(),
-                r#"device.read ["/api/renders/r%201"]"#.to_string(),
-                r#"device.read ["/api/renders/r%201"]"#.to_string(),
+                r#"device.read ["/api/v1/renders/r%201"]"#.to_string(),
+                r#"device.read ["/api/v1/renders/r%201"]"#.to_string(),
             ]
         );
         assert_eq!(renders().jobs[&followed].url, "https://r2/x.mp4");

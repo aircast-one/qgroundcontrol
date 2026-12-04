@@ -191,10 +191,10 @@ const FLIGHTS = {
       badge: { level: 1, text: '2 events' },
       open: true,
       sections: [{ title: '', span: '', videos: [], lines: [{ index: 0, clock: '21:28:43', text: 'siyi stopped sending video', level: 1, alert: true, repeats: 'repeated ×31 until 21:33:43' }] }],
-      csv: '/api/flights/20261029-205600.csv',
-      json: '/api/flights/20261029-205600.json',
+      csv: '/api/v1/flights/20261029-205600.csv',
+      json: '/api/v1/flights/20261029-205600.json',
     },
-    { id: '20261029-205000', title: 'Thu 29 Oct, 20:50', summary: "Lasted 6m6s · didn't fly", badge: { level: 3, text: 'nothing to report' }, sections: [], csv: '/api/flights/20261029-205000.csv', json: '/api/flights/20261029-205000.json' },
+    { id: '20261029-205000', title: 'Thu 29 Oct, 20:50', summary: "Lasted 6m6s · didn't fly", badge: { level: 3, text: 'nothing to report' }, sections: [], csv: '/api/v1/flights/20261029-205000.csv', json: '/api/v1/flights/20261029-205000.json' },
   ],
 };
 
@@ -237,11 +237,11 @@ const app = (request: IncomingMessage, response: ServerResponse) => {
 const device = (named: { origin: string }, secure: boolean, hosted?: string) => (request: IncomingMessage, response: ServerResponse) => {
   const url = new URL(request.url ?? '/', `http://localhost:${DEVICE_PORT}`);
   if (secure) seen.secure = [...seen.secure, url.pathname];
-  if (url.pathname === '/api/tls') return json(response, 200, named);
+  if (url.pathname === '/api/v1/tls') return json(response, 200, named);
   if (url.pathname === '/fly/device.json') return json(response, 200, { name: 'e2e-device', cameras: [{ name: 'e2e', url: 'http://localhost:18889/e2e/whep' }], app: hosted });
-  const streamed = /^\/api\/streams\/(e2e|lens)\/detections\/stream$/.exec(url.pathname);
+  const streamed = /^\/api\/v1\/cameras\/(e2e|lens)\/detections\/events$/.exec(url.pathname);
   if (streamed !== null) return detections(response, streamed[1]);
-  if (url.pathname.startsWith('/api/streams/e2e/track')) return void track(request, response, url);
+  if (url.pathname.startsWith('/api/v1/cameras/e2e/track')) return void track(request, response, url);
   const placed = /^\/scene\/(lens)$/.exec(url.pathname);
   if (placed !== null && request.method === 'PUT') {
     return void body(request).then((sent) => {
@@ -249,18 +249,18 @@ const device = (named: { origin: string }, secure: boolean, hosted?: string) => 
       json(response, 200, scenes.get(placed[1]));
     });
   }
-  const view = /^\/api\/views\/(aircraft|telemetry|flights|connect|network)(\/events)?$/.exec(url.pathname);
+  const view = /^\/api\/v1\/views\/(aircraft|telemetry|flights|connect|network)(\/events)?$/.exec(url.pathname);
   if (view !== null && view[2] === undefined) return json(response, 200, VIEWS[view[1] as keyof typeof VIEWS]);
   if (view !== null) {
     response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', 'Access-Control-Allow-Origin': '*' });
     return void response.write(`data: ${JSON.stringify(VIEWS[view[1] as keyof typeof VIEWS])}\n\n`);
   }
-  if (url.pathname.startsWith('/api/views/')) return json(response, 404, { error: 'no such page' });
+  if (url.pathname.startsWith('/api/v1/views/')) return json(response, 404, { error: 'no such page' });
   if (url.pathname === '/stats') return json(response, 200, { ...seen, store });
   if (url.pathname.startsWith('/fly/files/') || url.pathname === '/fly/files') return void files(request, response, url);
   if (url.pathname === '/fly/settings') return void deviceSettings(request, response);
   if (url.pathname === '/fly/proxy') return void proxy(request, response);
-  if (url.pathname === '/api/telemetry/firmware' && request.method === 'POST') return void firmware(request, response);
+  if (url.pathname === '/api/v1/vehicle/firmware' && request.method === 'POST') return void firmware(request, response);
   if (url.pathname === '/') return void response.writeHead(302, { Location: '/fly/' }).end();
   return app(request, response);
 };

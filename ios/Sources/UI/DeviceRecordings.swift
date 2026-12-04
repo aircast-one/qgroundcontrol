@@ -74,9 +74,9 @@ func lowersLimit(_ current: String, _ picked: String) -> Bool {
     return next < now
 }
 
-func recordPath(_ camera: String) -> String { "/api/streams/\(uriComponent(camera))/record" }
+func recordPath(_ camera: String) -> String { "/api/v1/cameras/\(uriComponent(camera))/recording" }
 
-func recordingsPath(_ camera: String) -> String { "/api/recordings/\(uriComponent(camera))" }
+func recordingsPath(_ camera: String) -> String { "/api/v1/cameras/\(uriComponent(camera))/recordings" }
 
 func segmentPath(_ camera: String, _ segment: RecordingSegment) -> String { "\(recordingsPath(camera))?start=\(uriComponent(segment.at))" }
 

@@ -1,6 +1,6 @@
 import { isJson, optText } from '@/bridge/Json';
 
-const DEVICE_TLS = '/api/tls';
+const DEVICE_TLS = '/api/v1/tls';
 const APP_MANIFEST = 'manifest.webmanifest';
 const PROBE_MS = 2000;
 

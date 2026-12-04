@@ -91,7 +91,7 @@ pub fn proxy() -> Option<String> {
 }
 
 pub fn firmware() -> Option<String> {
-    base()?.join("/api/telemetry/firmware").ok().map(Into::into)
+    base()?.join("/api/v1/vehicle/firmware").ok().map(Into::into)
 }
 
 pub fn pair_command(args: &str) -> serde_json::Value {
@@ -145,7 +145,7 @@ mod tests {
         assert_eq!(proxy().as_deref(), Some("http://falcon.local/fly/proxy"));
         assert_eq!(
             firmware().as_deref(),
-            Some("http://falcon.local/api/telemetry/firmware")
+            Some("http://falcon.local/api/v1/vehicle/firmware")
         );
         pair("https://falcon.tail.ts.net/fly/").unwrap();
         assert_eq!(

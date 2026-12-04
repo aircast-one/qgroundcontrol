@@ -69,8 +69,8 @@ private fun CamerasSection(cameras: List<DetectCamera>, onOpen: (String) -> Unit
                         title = "Draw boxes on ${camera.name}",
                         detail = camera.status.text,
                         checked = camera.on,
-                        on = DeviceRequest(DeviceMethod.PUT, "/api/streams/${camera.name}/detect"),
-                        off = DeviceRequest(DeviceMethod.DELETE, "/api/streams/${camera.name}/detect"),
+                        on = DeviceRequest(DeviceMethod.PUT, "/api/v1/cameras/${camera.name}/detection"),
+                        off = DeviceRequest(DeviceMethod.DELETE, "/api/v1/cameras/${camera.name}/detection"),
                         success = "Detection turned on for ${camera.name}.",
                         offSuccess = "Detection turned off for ${camera.name}.",
                     )
@@ -112,7 +112,7 @@ private fun ModelRow(model: DetectModel) {
             DeviceBadgeText(DeviceBadge(DeviceLevel.Ready, "Active"))
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                ActionButton("Use", DeviceRequest(DeviceMethod.PUT, "/api/stream/detect/settings", JSONObject(mapOf("hef" to model.path))), "Model switched — detection restarts on the new model.")
+                ActionButton("Use", DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/detection", JSONObject(mapOf("hef" to model.path))), "Model switched — detection restarts on the new model.")
                 ActionButton(
                     label = "Delete",
                     request = DeviceRequest(DeviceMethod.DELETE, modelPath(model.name)),

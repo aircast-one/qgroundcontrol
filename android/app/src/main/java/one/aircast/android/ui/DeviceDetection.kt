@@ -26,7 +26,7 @@ internal fun parseDetection(json: JSONObject): DetectionView? =
 
 internal fun detecting(view: DetectionView): Boolean = view.cameras.any { it.on }
 
-internal const val MODELS_PATH = "/api/detect/models"
+internal const val MODELS_PATH = "/api/v1/detection/models"
 
 internal fun modelPath(name: String): String = "$MODELS_PATH/${uriComponent(name)}"
 

@@ -25,7 +25,7 @@ export const EngineeringScreen = ({ onOpen }: DeviceScreenProps) => {
           <DeviceSection title="Device logs">
             <DeviceText text="Everything every service on this device has logged, gzipped." />
             <ButtonRow>
-              <LinkButton href={deviceUrl('/api/logs')} download>
+              <LinkButton href={deviceUrl('/api/v1/logs')} download>
                 Download logs
               </LinkButton>
             </ButtonRow>
@@ -44,7 +44,7 @@ const BackendSection = ({ view }: { view: EngineeringView }) => (
     <ButtonRow>
       <ActionButton
         label={view.backend.label}
-        request={{ method: 'PUT', path: '/api/stream/media-backend', body: { backend: view.backend.switchTo } }}
+        request={{ method: 'PUT', path: '/api/v1/settings/media-backend', body: { backend: view.backend.switchTo } }}
         success={view.backend.success}
         confirm={{ title: 'Restart the device?', text: view.backend.confirm, confirm: 'Switch' }}
       />
@@ -87,7 +87,7 @@ const SignInEditor = ({ publish }: { publish: PublishSignIn }) => {
   const confirm = dirty ? (picked?.confirm ?? '') : '';
   const save = () => {
     const body = signInBody(publish, mode, edits.values);
-    void action.run({ method: 'PUT', path: '/api/stream/sfu/oauth', body }, 'Publishing sign-in saved.').then((done) => {
+    void action.run({ method: 'PUT', path: '/api/v1/settings/cloud-sign-in', body }, 'Publishing sign-in saved.').then((done) => {
       if (!done) return;
       chosen.accept({ mode });
       edits.accept(body);
@@ -174,8 +174,8 @@ const DiagnosticsOfferCard = ({ offer }: { offer: DiagnosticsOffer }) => (
     <Text typography="titleSmall">{offer.title}</Text>
     <Text typography="bodyMedium">{offer.text}</Text>
     <div className="flex flex-wrap items-center gap-2">
-      <ActionButton label={offer.accept} request={{ method: 'POST', path: '/api/diagnostics/offer', body: { accept: 'true', endpoint: offer.endpoint } }} success="Streaming logs to Aircast." />
-      <ActionButton label={offer.dismiss} request={{ method: 'POST', path: '/api/diagnostics/offer', body: { accept: 'false' } }} success="Not sharing logs." tonal={false} />
+      <ActionButton label={offer.accept} request={{ method: 'POST', path: '/api/v1/diagnostics/sessions', body: { accept: 'true', endpoint: offer.endpoint } }} success="Streaming logs to Aircast." />
+      <ActionButton label={offer.dismiss} request={{ method: 'POST', path: '/api/v1/diagnostics/sessions', body: { accept: 'false' } }} success="Not sharing logs." tonal={false} />
     </div>
   </div>
 );
@@ -189,8 +189,8 @@ const DiagnosticsSection = ({ diagnostics }: { diagnostics: DiagnosticsSettings 
       title="Stream this device's logs"
       checked={diagnostics.streaming}
       enabled={diagnostics.canStream}
-      on={{ method: 'PUT', path: '/api/diagnostics', body: { enabled: 'true' } }}
-      off={{ method: 'PUT', path: '/api/diagnostics', body: { enabled: 'false' } }}
+      on={{ method: 'PUT', path: '/api/v1/diagnostics', body: { enabled: 'true' } }}
+      off={{ method: 'PUT', path: '/api/v1/diagnostics', body: { enabled: 'false' } }}
       success="Streaming logs."
       offSuccess="Stopped streaming logs."
       confirmOn={{ title: 'Stream the logs?', text: diagnostics.confirm, confirm: 'Stream' }}
@@ -206,7 +206,7 @@ const DiagnosticsForm = ({ diagnostics }: { diagnostics: DiagnosticsSettings }) 
   const endpoint = draft.values.endpoint ?? diagnostics.endpoint;
   const token = draft.values.token ?? diagnostics.token;
   const refused = (field: string) => action.refusal?.field === field;
-  const save = () => void action.run({ method: 'POST', path: '/api/diagnostics/config', body: { endpoint, token } }, 'Diagnostics endpoint saved.').then((done) => (done ? draft.accept({ endpoint, token }) : undefined));
+  const save = () => void action.run({ method: 'PUT', path: '/api/v1/settings/diagnostics', body: { endpoint, token } }, 'Diagnostics endpoint saved.').then((done) => (done ? draft.accept({ endpoint, token }) : undefined));
   return (
     <div className="flex flex-col gap-3 px-list py-2" role="group" aria-label="Diagnostics endpoint">
       <OutlinedTextField

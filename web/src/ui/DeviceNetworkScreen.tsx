@@ -79,7 +79,7 @@ const InternetSection = ({ uplink, wifi, lockdown, onOpen }: { uplink: UplinkCar
           <ActionButton
             label={wifi.saved.label}
             tonal={false}
-            request={{ method: 'POST', path: '/api/network/wifi/saved' }}
+            request={{ method: 'POST', path: '/api/v1/network/wifi/rejoin' }}
             success="Joining. If the network doesn't answer, the hotspot comes back."
             confirm={{ title: `${wifi.saved.label}?`, text: wifi.saved.confirm, confirm: 'Join' }}
           />
@@ -88,7 +88,7 @@ const InternetSection = ({ uplink, wifi, lockdown, onOpen }: { uplink: UplinkCar
           <ActionButton
             label={wifi.hotspot.label}
             tonal={false}
-            request={{ method: 'POST', path: '/api/network/wifi/hotspot' }}
+            request={{ method: 'POST', path: '/api/v1/network/wifi/hotspot' }}
             success="Switching to the hotspot. It stays on until the device reboots."
             confirm={{ title: 'Keep the hotspot on?', text: wifi.hotspot.confirm, confirm: 'Use hotspot' }}
           />
@@ -307,7 +307,7 @@ const ModemSection = ({ modem }: { modem: ModemCard }) => (
       <DeviceDisclosure title="SIM & APN" summary={modem.sim.summary}>
         <DeviceForm
           method="PUT"
-          path="/api/network/cellular"
+          path="/api/v1/network/cellular"
           submit="Save"
           success="Cellular settings applied."
           note="Re-dials the modem on save."
@@ -352,7 +352,7 @@ const DishAddress = ({ starlink }: { starlink: StarlinkCard }) => (
     {starlink.address.defaultFirst ? <UseDefaultAddress fallback={starlink.address.fallback} /> : null}
     <DeviceForm
       method="PUT"
-      path="/api/starlink/config"
+      path="/api/v1/settings/starlink"
       submit="Save"
       success="Dish address saved."
       fields={[{ name: 'addr', label: 'Dish address', value: starlink.address.value, placeholder: '192.168.100.1:9200', keyboard: 'uri' }]}
@@ -364,7 +364,7 @@ const DishAddress = ({ starlink }: { starlink: StarlinkCard }) => (
 const UseDefaultAddress = ({ fallback }: { fallback: string }) =>
   fallback === '' ? null : (
     <Actions>
-      <ActionButton label={`Use default (${fallback})`} request={{ method: 'PUT', path: '/api/starlink/config', body: { addr: fallback } }} success="Dish address back to the default." />
+      <ActionButton label={`Use default (${fallback})`} request={{ method: 'PUT', path: '/api/v1/settings/starlink', body: { addr: fallback } }} success="Dish address back to the default." />
     </Actions>
   );
 
@@ -376,8 +376,8 @@ const DemoDish = ({ demo }: { demo: StarlinkDemo }) => {
         title="Demo dish"
         detail={demo.note}
         checked={demo.on}
-        on={{ method: 'POST', path: '/api/starlink/demo', body: { condition: 'healthy' } }}
-        off={{ method: 'POST', path: '/api/starlink/demo', body: { condition: 'off' } }}
+        on={{ method: 'PUT', path: '/api/v1/starlink/demo', body: { condition: 'healthy' } }}
+        off={{ method: 'PUT', path: '/api/v1/starlink/demo', body: { condition: 'off' } }}
         success="Demo dish on — simulated, not a real dish."
         offSuccess="Demo dish off."
       />
@@ -388,7 +388,7 @@ const DemoDish = ({ demo }: { demo: StarlinkDemo }) => {
             value={demo.condition}
             options={demo.conditions}
             enabled={!action.busy}
-            onPick={(condition) => void action.run({ method: 'POST', path: '/api/starlink/demo', body: { condition } }, 'Demo dish condition changed.')}
+            onPick={(condition) => void action.run({ method: 'PUT', path: '/api/v1/starlink/demo', body: { condition } }, 'Demo dish condition changed.')}
           />
           <RefusalText refusal={action.refusal} />
         </div>
@@ -408,7 +408,7 @@ const ipv4Fields = (methods: readonly DeviceOption[], ipv4: IPv4Settings): reado
 const RenameForm = ({ uuid, name }: { uuid: string; name: string }) => (
   <DeviceForm
     method="PUT"
-    path={`/api/network/connections/${uuid}/name`}
+    path={`/api/v1/network/connections/${uuid}/name`}
     submit="Rename"
     success="Connection renamed."
     fields={[{ name: 'name', label: 'Connection name', value: name, placeholder: 'e.g. Wired connection 2' }]}
@@ -452,7 +452,7 @@ const InterfacesSection = ({ interfaces }: { interfaces: InterfacesCard }) => {
         <div role="group" aria-label="Add a connection">
           <ShapedForm
             method="POST"
-            path="/api/network/connections"
+            path="/api/v1/network/connections"
             submit="Create"
             success="Connection created."
             note="Created inactive unless autoconnect is on — it won't disturb the current uplink."
@@ -489,7 +489,7 @@ const LinkRow = ({ link, methods }: { link: NetLink; methods: readonly DeviceOpt
       <div role="group" aria-label={link.name} className="flex flex-col">
         <ShapedForm
           method="PUT"
-          path={`/api/network/interfaces/${link.editor.iface}`}
+          path={`/api/v1/network/interfaces/${link.editor.iface}`}
           submit="Save"
           success={`${link.editor.iface} updated.`}
           note="Applies immediately."
@@ -503,14 +503,14 @@ const LinkRow = ({ link, methods }: { link: NetLink; methods: readonly DeviceOpt
             <Actions>
               <ActionButton
                 label="Deactivate"
-                request={{ method: 'POST', path: `/api/network/connections/${link.editor.uuid}/deactivate` }}
+                request={{ method: 'DELETE', path: `/api/v1/network/connections/${link.editor.uuid}/active` }}
                 success={`${link.name} deactivated.`}
                 confirm={{ title: `Deactivate ${link.name}?`, text: link.editor.deactivateConfirm, confirm: 'Deactivate' }}
               />
               <ActionButton
                 label="Delete"
                 tonal={false}
-                request={{ method: 'DELETE', path: `/api/network/connections/${link.editor.uuid}` }}
+                request={{ method: 'DELETE', path: `/api/v1/network/connections/${link.editor.uuid}` }}
                 success={`${link.name} deleted.`}
                 confirm={{ title: `Delete ${link.name}?`, text: link.editor.deleteConfirm, confirm: 'Delete' }}
               />
@@ -527,7 +527,7 @@ const SavedRow = ({ profile, methods }: { profile: SavedProfile; methods: readon
       <RenameForm uuid={profile.uuid} name={profile.name} />
       <ShapedForm
         method="PUT"
-        path={`/api/network/connections/${profile.uuid}/ipv4`}
+        path={`/api/v1/network/connections/${profile.uuid}/ipv4`}
         submit="Save"
         success={`${profile.name} updated.`}
         note="Saved to the profile (not activated)."
@@ -536,14 +536,14 @@ const SavedRow = ({ profile, methods }: { profile: SavedProfile; methods: readon
       <Actions>
         <ActionButton
           label="Activate"
-          request={{ method: 'POST', path: `/api/network/connections/${profile.uuid}/activate` }}
+          request={{ method: 'PUT', path: `/api/v1/network/connections/${profile.uuid}/active` }}
           success={`${profile.name} activated.`}
           confirm={{ title: `Activate ${profile.name}?`, text: profile.activateConfirm, confirm: 'Activate' }}
         />
         <ActionButton
           label="Delete"
           tonal={false}
-          request={{ method: 'DELETE', path: `/api/network/connections/${profile.uuid}` }}
+          request={{ method: 'DELETE', path: `/api/v1/network/connections/${profile.uuid}` }}
           success={`${profile.name} deleted.`}
           confirm={{ title: `Delete ${profile.name}?`, text: profile.deleteConfirm, confirm: 'Delete' }}
         />
@@ -559,7 +559,7 @@ const DataSection = ({ data }: { data: DataCard }) => (
     <DeviceDisclosure title="Data caps & warnings" summary={data.budget.summary}>
       <DeviceForm
         method="PUT"
-        path="/api/usage/budget"
+        path="/api/v1/settings/data-budget"
         submit="Save"
         success="Data caps saved."
         note="Warnings alert the ground station; caps never cut the link."
@@ -682,13 +682,13 @@ export const TailscaleSection = ({ tailscale, title = 'Tailscale', controlInline
     ) : null}
     {tailscale.connect !== '' || tailscale.cancel || tailscale.logOut !== '' ? (
       <Actions>
-        {tailscale.connect !== '' ? <ActionButton label={tailscale.connect} request={{ method: 'POST', path: '/api/tailscale/connection' }} /> : null}
-        {tailscale.cancel ? <ActionButton label="Cancel sign-in" tonal={false} request={{ method: 'POST', path: '/api/tailscale/connection/cancel' }} success="Sign-in cancelled." /> : null}
+        {tailscale.connect !== '' ? <ActionButton label={tailscale.connect} request={{ method: 'POST', path: '/api/v1/tailscale/connection' }} /> : null}
+        {tailscale.cancel ? <ActionButton label="Cancel sign-in" tonal={false} request={{ method: 'POST', path: '/api/v1/tailscale/connection/cancel' }} success="Sign-in cancelled." /> : null}
         {tailscale.logOut !== '' ? (
           <ActionButton
             label="Log out"
             tonal={false}
-            request={{ method: 'DELETE', path: '/api/tailscale/connection' }}
+            request={{ method: 'DELETE', path: '/api/v1/tailscale/connection' }}
             success="Logged out of Tailscale."
             confirm={{ title: 'Log out of the tailnet?', text: tailscale.logOut, confirm: 'Log out' }}
           />
@@ -729,7 +729,7 @@ const ControlServer = ({ control }: { control: TailscaleControl }) => (
   <DeviceDisclosure title={control.title} initiallyOpen={control.open}>
     <DeviceForm
       method="PUT"
-      path="/api/tailscale/control"
+      path="/api/v1/settings/tailscale"
       submit="Save"
       success="Control server saved."
       fields={[
@@ -742,7 +742,7 @@ const ControlServer = ({ control }: { control: TailscaleControl }) => (
         <ActionButton
           label="Remove auth key"
           tonal={false}
-          request={{ method: 'DELETE', path: '/api/tailscale/control/authkey' }}
+          request={{ method: 'DELETE', path: '/api/v1/settings/tailscale/authkey' }}
           success="Auth key removed."
           confirm={{ title: 'Remove the auth key?', text: 'Remove the saved auth key? Switching will then need an interactive sign-in over the LAN.', confirm: 'Remove' }}
         />
@@ -755,7 +755,7 @@ const ControlServer = ({ control }: { control: TailscaleControl }) => (
         {control.switchTo !== null ? (
           <ActionButton
             label={control.switchTo.label}
-            request={{ method: 'POST', path: '/api/tailscale/switch' }}
+            request={{ method: 'POST', path: '/api/v1/tailscale/switch' }}
             success="Switching… if it fails it rolls back automatically."
             confirm={{ title: `${control.switchTo.label}?`, text: control.switchTo.confirm, confirm: 'Switch' }}
           />
@@ -763,7 +763,7 @@ const ControlServer = ({ control }: { control: TailscaleControl }) => (
         {control.logOutToSwitch !== null ? (
           <ActionButton
             label={control.logOutToSwitch.label}
-            request={{ method: 'DELETE', path: '/api/tailscale/connection' }}
+            request={{ method: 'DELETE', path: '/api/v1/tailscale/connection' }}
             success="Logged out — now connect to finish switching."
             confirm={{ title: 'Log out to switch?', text: control.logOutToSwitch.confirm, confirm: 'Log out' }}
           />
@@ -783,8 +783,8 @@ const RelaySection = ({ relay }: { relay: RelayCard }) => (
       <DeviceSwitchRow
         title={RELAY_SWITCH}
         checked={relay.on}
-        on={{ method: 'PUT', path: '/api/stream/webrtc-mode', body: { relay: 'true' } }}
-        off={{ method: 'PUT', path: '/api/stream/webrtc-mode', body: { relay: 'false' } }}
+        on={{ method: 'PUT', path: '/api/v1/settings/webrtc-relay', body: { relay: 'true' } }}
+        off={{ method: 'PUT', path: '/api/v1/settings/webrtc-relay', body: { relay: 'false' } }}
         success="Remote video now goes through your relay."
         offSuccess="Remote video goes over Tailscale again."
       />
@@ -815,7 +815,7 @@ const IceEditor = ({ servers }: { servers: readonly IceServer[] }) => {
   const change = (index: number, next: IceServer) => setRows(rows.map((row, at) => (at === index ? next : row)));
   const save = async () => {
     const lines = await iceServerLines(rows);
-    if (lines === null || !(await action.run({ method: 'PUT', path: '/api/stream/webrtc-ice-servers', body: { servers: lines } }, 'Servers saved.'))) return;
+    if (lines === null || !(await action.run({ method: 'PUT', path: '/api/v1/settings/webrtc-ice-servers', body: { servers: lines } }, 'Servers saved.'))) return;
     draft.accept({ rows });
   };
   return (

@@ -52,9 +52,9 @@ export const parseRecordings = (json: unknown): RecordingsView | null => {
 
 export const lowersLimit = (current: string, picked: string): boolean => current !== '' && Number(picked) < Number(current);
 
-export const recordPath = (camera: string): string => `/api/streams/${encodeURIComponent(camera)}/record`;
+export const recordPath = (camera: string): string => `/api/v1/cameras/${encodeURIComponent(camera)}/recording`;
 
-export const recordingsPath = (camera: string): string => `/api/recordings/${encodeURIComponent(camera)}`;
+export const recordingsPath = (camera: string): string => `/api/v1/cameras/${encodeURIComponent(camera)}/recordings`;
 
 export const segmentPath = (camera: string, segment: RecordingSegment): string => `${recordingsPath(camera)}?start=${encodeURIComponent(segment.at)}`;
 

@@ -58,7 +58,7 @@ const LimitPicker = ({ limit }: { limit: RecordingsLimit }) => {
   const [lowering, setLowering] = useState<string | null>(null);
   const save = (value: string) => {
     setPicked(value);
-    void action.run({ method: 'PUT', path: '/api/recordings/limits', body: { maxBytes: value } }, 'Recording limit saved.').then((done) => (done ? undefined : setPicked(limit.value)));
+    void action.run({ method: 'PUT', path: '/api/v1/settings/recordings', body: { maxBytes: value } }, 'Recording limit saved.').then((done) => (done ? undefined : setPicked(limit.value)));
   };
   return (
     <div className="flex flex-col gap-1 px-list py-2">

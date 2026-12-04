@@ -278,7 +278,7 @@ internal fun CameraWizard(view: CameraWizardView, scan: Boolean = false, onCance
             chosen == null -> notice.show("Choose a video file.", null)
             else -> scope.launch {
                 uploading = true
-                val sent = deviceUpload(DeviceMethod.PUT, "/api/streams/${uriComponent(cameraName)}/file", listOf(DevicePart("file", chosen)))
+                val sent = deviceUpload(DeviceMethod.PUT, "/api/v1/cameras/${uriComponent(cameraName)}/file", listOf(DevicePart("file", chosen)))
                 uploading = false
                 when (sent.refusal) {
                     null -> {

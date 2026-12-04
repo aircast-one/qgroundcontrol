@@ -54,7 +54,7 @@ describe('EngineeringScreen sign-in', () => {
 
     fireEvent.change(textbox('Client ID'), { target: { value: 'pilot' } });
     fireEvent.click(signIn().getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(call).toHaveBeenCalledWith('PUT', '/api/stream/sfu/oauth', { issuer: 'https://auth.example.com', clientId: 'pilot', token: '' }));
+    await waitFor(() => expect(call).toHaveBeenCalledWith('PUT', '/api/v1/settings/cloud-sign-in', { issuer: 'https://auth.example.com', clientId: 'pilot', token: '' }));
     rerender(screenFor(served('drone')));
     expect(textbox('Client ID').value).toBe('pilot');
 

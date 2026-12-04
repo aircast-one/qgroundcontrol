@@ -262,7 +262,7 @@ struct CameraWizard: View {
         uploading = true
         let notice = notice, onDone = onDone
         Task { @MainActor in
-            let sent = await deviceUpload(.PUT, "/api/streams/\(uriComponent(named))/file", [DevicePart(name: "file", file: chosen)])
+            let sent = await deviceUpload(.PUT, "/api/v1/cameras/\(uriComponent(named))/file", [DevicePart(name: "file", file: chosen)])
             uploading = false
             if sent.refusal == nil {
                 notice.show("Video source added.", nil)

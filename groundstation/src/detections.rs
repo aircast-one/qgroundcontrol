@@ -37,11 +37,11 @@ impl Source {
             .port
             .map(|p| format!("{}:{p}", self.host))
             .unwrap_or_else(|| self.host.clone());
-        format!("http://{authority}/api/streams/{}", self.camera)
+        format!("http://{authority}/api/v1/cameras/{}", self.camera)
     }
 
     pub fn stream_url(&self) -> String {
-        format!("{}/detections/stream", self.base())
+        format!("{}/detections/events", self.base())
     }
 
     pub fn track_url(&self) -> String {
@@ -49,7 +49,7 @@ impl Source {
     }
 
     pub fn pursue_url(&self) -> String {
-        format!("{}/pursue", self.base())
+        format!("{}/pursuit", self.base())
     }
 }
 
@@ -603,13 +603,13 @@ mod tests {
             parse("rtsp://10.0.0.5:8554/front", None)
                 .unwrap()
                 .stream_url(),
-            "http://10.0.0.5/api/streams/front/detections/stream"
+            "http://10.0.0.5/api/v1/cameras/front/detections/events"
         );
         assert_eq!(
             parse("rtsp://10.0.0.5:8554/front", Some(8080))
                 .unwrap()
                 .stream_url(),
-            "http://10.0.0.5:8080/api/streams/front/detections/stream",
+            "http://10.0.0.5:8080/api/v1/cameras/front/detections/events",
             "a rig can serve the stream on an unprivileged port"
         );
     }

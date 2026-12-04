@@ -47,8 +47,8 @@ private struct DetectionCameras: View {
                     DeviceSwitchRow(
                         title: "Draw boxes on \(camera.name)",
                         checked: camera.on,
-                        on: DeviceRequest(method: .PUT, path: "/api/streams/\(camera.name)/detect"),
-                        off: DeviceRequest(method: .DELETE, path: "/api/streams/\(camera.name)/detect"),
+                        on: DeviceRequest(method: .PUT, path: "/api/v1/cameras/\(camera.name)/detection"),
+                        off: DeviceRequest(method: .DELETE, path: "/api/v1/cameras/\(camera.name)/detection"),
                         detail: camera.status.text,
                         success: "Detection turned on for \(camera.name).",
                         offSuccess: "Detection turned off for \(camera.name)."
@@ -104,7 +104,7 @@ private struct ModelRow: View {
                 HStack(spacing: Space.s1) {
                     ActionButton(
                         label: "Use",
-                        request: DeviceRequest(method: .PUT, path: "/api/stream/detect/settings", body: deviceBody(["hef": model.path])),
+                        request: DeviceRequest(method: .PUT, path: "/api/v1/settings/detection", body: deviceBody(["hef": model.path])),
                         success: "Model switched — detection restarts on the new model."
                     )
                     DeviceDestructiveButton(

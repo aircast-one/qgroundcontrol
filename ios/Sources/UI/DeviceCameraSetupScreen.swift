@@ -91,7 +91,7 @@ private struct CameraSetupParts: View {
         Section {
             DeviceDestructiveButton(
                 label: "Remove this camera",
-                request: DeviceRequest(method: .DELETE, path: "/api/streams/\(name)"),
+                request: DeviceRequest(method: .DELETE, path: "/api/v1/cameras/\(name)"),
                 success: "Camera \(name) removed.",
                 confirm: ActionConfirm(
                     title: "Remove camera",
@@ -118,7 +118,7 @@ private struct CameraSetupParts: View {
                         ),
                     ],
                     method: .PUT,
-                    path: "/api/streams/\(name)/wfb",
+                    path: "/api/v1/cameras/\(name)/radio",
                     submit: "Save",
                     success: "\(name) is now going over the radio.",
                     note: "Takes effect immediately — no restart."
@@ -129,7 +129,7 @@ private struct CameraSetupParts: View {
                 DeviceButtonRow {
                     ActionButton(
                         label: "Stop",
-                        request: DeviceRequest(method: .DELETE, path: "/api/streams/\(name)/wfb"),
+                        request: DeviceRequest(method: .DELETE, path: "/api/v1/cameras/\(name)/radio"),
                         success: "Stopped sending \(name) over the radio.",
                         confirm: ActionConfirm(title: "Stop the radio", text: "Stop sending \(name) over the radio link?", confirm: "Stop"),
                         tonal: false
@@ -148,7 +148,7 @@ private struct CameraSetupParts: View {
                     DeviceField(name: "hours", label: "Stops working after", value: setup.shares.hours.first?.value ?? "24", options: setup.shares.hours),
                 ],
                 method: .POST,
-                path: "/api/share",
+                path: "/api/v1/shares",
                 submit: "Create link",
                 success: "Share link created.",
                 note: "The link opens on a page that is the picture and nothing else — no settings, no addresses.",
@@ -163,8 +163,8 @@ private struct CameraSetupParts: View {
             DeviceSwitchRow(
                 title: "Draw detection boxes for \(name)",
                 checked: setup.detect.on,
-                on: DeviceRequest(method: .PUT, path: "/api/streams/\(name)/detect"),
-                off: DeviceRequest(method: .DELETE, path: "/api/streams/\(name)/detect"),
+                on: DeviceRequest(method: .PUT, path: "/api/v1/cameras/\(name)/detection"),
+                off: DeviceRequest(method: .DELETE, path: "/api/v1/cameras/\(name)/detection"),
                 success: "Detection turned on for \(name).",
                 offSuccess: "Detection turned off for \(name)."
             )
@@ -186,8 +186,8 @@ private struct CameraSetupParts: View {
             DeviceSwitchRow(
                 title: "Record \(name) to disk",
                 checked: setup.record.on,
-                on: DeviceRequest(method: .PUT, path: "/api/streams/\(name)/record"),
-                off: DeviceRequest(method: .DELETE, path: "/api/streams/\(name)/record"),
+                on: DeviceRequest(method: .PUT, path: "/api/v1/cameras/\(name)/recording"),
+                off: DeviceRequest(method: .DELETE, path: "/api/v1/cameras/\(name)/recording"),
                 success: "Recording turned on for \(name).",
                 offSuccess: "Recording turned off for \(name) — download it under Settings → Recordings."
             )
@@ -215,7 +215,7 @@ private struct GimbalBody: View {
             DeviceButtonRow {
                 ActionButton(
                     label: "Not this camera",
-                    request: DeviceRequest(method: .DELETE, path: "/api/streams/\(name)/gimbal/owner"),
+                    request: DeviceRequest(method: .DELETE, path: "/api/v1/cameras/\(name)/gimbal/owner"),
                     success: "Tracking turned off for \(name).",
                     tonal: false
                 )
@@ -225,7 +225,7 @@ private struct GimbalBody: View {
             DeviceButtonRow {
                 ActionButton(
                     label: "This is the gimbal camera",
-                    request: DeviceRequest(method: .PUT, path: "/api/streams/\(name)/gimbal/owner"),
+                    request: DeviceRequest(method: .PUT, path: "/api/v1/cameras/\(name)/gimbal/owner"),
                     success: "\(name) is now the gimbal camera."
                 )
             }
@@ -257,7 +257,7 @@ private struct WatchBody: View {
             DeviceButtonRow {
                 ActionButton(
                     label: "Disconnect",
-                    request: DeviceRequest(method: .DELETE, path: "/api/stream/sfu/\(name)/cloud"),
+                    request: DeviceRequest(method: .DELETE, path: "/api/v1/cameras/\(name)/destinations/cloud"),
                     success: "\(name) disconnected from the cloud.",
                     confirm: ActionConfirm(
                         title: "Disconnect from the cloud",
@@ -272,7 +272,7 @@ private struct WatchBody: View {
             DeviceButtonRow {
                 ActionButton(
                     label: "Connect to cloud",
-                    request: DeviceRequest(method: .POST, path: "/api/stream/sfu/\(name)/cloud"),
+                    request: DeviceRequest(method: .POST, path: "/api/v1/cameras/\(name)/destinations/cloud"),
                     success: "Connecting \(name) to the Aircast cloud…"
                 )
             }
@@ -302,7 +302,7 @@ private struct ServerBody: View {
 
     var body: some View {
         let name = camera.name
-        let path = "/api/stream/sfu/\(name)/\(dest.kind)"
+        let path = "/api/v1/cameras/\(name)/destinations/\(dest.kind)"
         let label = STOP_LABELS[dest.kind] ?? dest.kind
         switch dest.kind {
         case "whip":
@@ -377,7 +377,7 @@ private struct CloudflareForm: View {
     private func save() {
         let request = DeviceRequest(
             method: .PUT,
-            path: "/api/stream/sfu/\(name)/cloudflare",
+            path: "/api/v1/cameras/\(name)/destinations/cloudflare",
             body: deviceBody(["url": cloudflareTarget(app, track), "secret": secret])
         )
         let success = "Publishing \(name) to Cloudflare."
@@ -436,7 +436,7 @@ private struct ShareRow: View {
             DeviceButtonRow {
                 ActionButton(
                     label: "Turn off",
-                    request: DeviceRequest(method: .DELETE, path: "/api/share/\(link.id)"),
+                    request: DeviceRequest(method: .DELETE, path: "/api/v1/shares/\(link.id)"),
                     success: "Link turned off.",
                     confirm: ActionConfirm(title: "Turn off this link", text: "Turn off this link? Whoever has it stops being able to open the picture.", confirm: "Turn off"),
                     tonal: false

@@ -103,9 +103,9 @@ class DeviceScreenTest {
 class DeviceViewTest {
     @Test
     fun `a device URL is the path itself until a device is connected, and on the device after`() {
-        assertEquals("/api/views/aircraft", resolveDeviceUrl("", "/api/views/aircraft"))
-        assertEquals("http://192.168.1.100/api/views/aircraft", resolveDeviceUrl("http://192.168.1.100", "/api/views/aircraft"))
-        assertEquals("http://falcon.local:8080/api/logs", resolveDeviceUrl("http://falcon.local:8080", "/api/logs"))
+        assertEquals("/api/v1/views/aircraft", resolveDeviceUrl("", "/api/v1/views/aircraft"))
+        assertEquals("http://192.168.1.100/api/v1/views/aircraft", resolveDeviceUrl("http://192.168.1.100", "/api/v1/views/aircraft"))
+        assertEquals("http://falcon.local:8080/api/v1/logs", resolveDeviceUrl("http://falcon.local:8080", "/api/v1/logs"))
     }
 
     @Test

@@ -72,7 +72,7 @@ private fun CameraSetupParts(camera: CameraView, opened: String, onOpen: (String
                         ),
                     ),
                     method = DeviceMethod.PUT,
-                    path = "/api/streams/$name/wfb",
+                    path = "/api/v1/cameras/$name/radio",
                     submit = "Save",
                     success = "$name is now going over the radio.",
                     note = "Takes effect immediately — no restart.",
@@ -84,7 +84,7 @@ private fun CameraSetupParts(camera: CameraView, opened: String, onOpen: (String
                 ActionButton(
                     label = "Stop",
                     tonal = false,
-                    request = DeviceRequest(DeviceMethod.DELETE, "/api/streams/$name/wfb"),
+                    request = DeviceRequest(DeviceMethod.DELETE, "/api/v1/cameras/$name/radio"),
                     success = "Stopped sending $name over the radio.",
                     confirm = ActionConfirm("Stop the radio", "Stop sending $name over the radio link?", "Stop"),
                 )
@@ -106,7 +106,7 @@ private fun CameraSetupParts(camera: CameraView, opened: String, onOpen: (String
                 DeviceField(name = "hours", label = "Stops working after", value = setup.shares.hours.firstOrNull()?.value ?: "24", options = setup.shares.hours),
             ),
             method = DeviceMethod.POST,
-            path = "/api/share",
+            path = "/api/v1/shares",
             submit = "Create link",
             success = "Share link created.",
             note = "The link opens on a page that is the picture and nothing else — no settings, no addresses.",
@@ -119,8 +119,8 @@ private fun CameraSetupParts(camera: CameraView, opened: String, onOpen: (String
         DeviceSwitchRow(
             title = "Draw detection boxes for $name",
             checked = setup.detect.on,
-            on = DeviceRequest(DeviceMethod.PUT, "/api/streams/$name/detect"),
-            off = DeviceRequest(DeviceMethod.DELETE, "/api/streams/$name/detect"),
+            on = DeviceRequest(DeviceMethod.PUT, "/api/v1/cameras/$name/detection"),
+            off = DeviceRequest(DeviceMethod.DELETE, "/api/v1/cameras/$name/detection"),
             success = "Detection turned on for $name.",
             offSuccess = "Detection turned off for $name.",
         )
@@ -135,8 +135,8 @@ private fun CameraSetupParts(camera: CameraView, opened: String, onOpen: (String
         DeviceSwitchRow(
             title = "Record $name to disk",
             checked = setup.record.on,
-            on = DeviceRequest(DeviceMethod.PUT, "/api/streams/$name/record"),
-            off = DeviceRequest(DeviceMethod.DELETE, "/api/streams/$name/record"),
+            on = DeviceRequest(DeviceMethod.PUT, "/api/v1/cameras/$name/recording"),
+            off = DeviceRequest(DeviceMethod.DELETE, "/api/v1/cameras/$name/recording"),
             success = "Recording turned on for $name.",
             offSuccess = "Recording turned off for $name — download it under Settings → Recordings.",
         )
@@ -148,10 +148,10 @@ private fun CameraSetupParts(camera: CameraView, opened: String, onOpen: (String
         PartDisclosure(gimbal.part, CameraSetupSection.Gimbal, opened) {
             if (gimbal.owner) {
                 DeviceText("Tracking from QGroundControl steers the gimbal from this camera's picture. Only one camera can be on the gimbal — naming another one moves tracking there.")
-                ButtonRow { ActionButton("Not this camera", DeviceRequest(DeviceMethod.DELETE, "/api/streams/$name/gimbal/owner"), "Tracking turned off for $name.", tonal = false) }
+                ButtonRow { ActionButton("Not this camera", DeviceRequest(DeviceMethod.DELETE, "/api/v1/cameras/$name/gimbal/owner"), "Tracking turned off for $name.", tonal = false) }
             } else {
                 DeviceText("This device has a gimbal, but it is not this camera's, so QGroundControl cannot track from this picture. Say it is the gimbal camera to track from it.")
-                ButtonRow { ActionButton("This is the gimbal camera", DeviceRequest(DeviceMethod.PUT, "/api/streams/$name/gimbal/owner"), "$name is now the gimbal camera.") }
+                ButtonRow { ActionButton("This is the gimbal camera", DeviceRequest(DeviceMethod.PUT, "/api/v1/cameras/$name/gimbal/owner"), "$name is now the gimbal camera.") }
             }
         }
     }
@@ -159,7 +159,7 @@ private fun CameraSetupParts(camera: CameraView, opened: String, onOpen: (String
         ActionButton(
             label = "Remove this camera",
             tonal = false,
-            request = DeviceRequest(DeviceMethod.DELETE, "/api/streams/$name"),
+            request = DeviceRequest(DeviceMethod.DELETE, "/api/v1/cameras/$name"),
             success = "Camera $name removed.",
             confirm = ActionConfirm("Remove camera", "Remove camera $name? Its stream URLs stop working, and once no other camera uses its port the port returns to the rescue network.", "Remove"),
             onDone = onClose,
@@ -186,7 +186,7 @@ private fun WatchBody(camera: CameraView, onOpen: (String) -> Unit) {
                 ActionButton(
                     label = "Disconnect",
                     tonal = false,
-                    request = DeviceRequest(DeviceMethod.DELETE, "/api/stream/sfu/$name/cloud"),
+                    request = DeviceRequest(DeviceMethod.DELETE, "/api/v1/cameras/$name/destinations/cloud"),
                     success = "$name disconnected from the cloud.",
                     confirm = ActionConfirm(
                         "Disconnect from the cloud",
@@ -198,7 +198,7 @@ private fun WatchBody(camera: CameraView, onOpen: (String) -> Unit) {
         }
         watch.canConnect -> {
             DeviceText("Optional: a watch page on the Aircast cloud, reachable from outside this network.")
-            ButtonRow { ActionButton("Connect to cloud", DeviceRequest(DeviceMethod.POST, "/api/stream/sfu/$name/cloud"), "Connecting $name to the Aircast cloud…") }
+            ButtonRow { ActionButton("Connect to cloud", DeviceRequest(DeviceMethod.POST, "/api/v1/cameras/$name/destinations/cloud"), "Connecting $name to the Aircast cloud…") }
         }
         else -> LinkedNoticeView(LinkedNotice(DeviceLevel.Neutral, "Needs a cloud account on this device — Device → Cloud account.", NoticeLink("Device", "/settings/device")), onOpen)
     }
@@ -212,7 +212,7 @@ private val STOP_LABELS = mapOf("whip" to "the SFU", "livekit" to "LiveKit", "cl
 @Composable
 private fun ServerBody(camera: CameraView, dest: ServerDest, onOpen: (String) -> Unit) {
     val name = camera.name
-    val path = "/api/stream/sfu/$name/${dest.kind}"
+    val path = "/api/v1/cameras/$name/destinations/${dest.kind}"
     val label = STOP_LABELS[dest.kind] ?: dest.kind
     when (dest.kind) {
         "whip" -> {
@@ -309,7 +309,7 @@ private fun CloudflareForm(name: String, dest: ServerDest) {
             onClick = {
                 scope.launch {
                     action.run(
-                        DeviceRequest(DeviceMethod.PUT, "/api/stream/sfu/$name/cloudflare", JSONObject(mapOf("url" to cloudflareTarget(app, track), "secret" to secret))),
+                        DeviceRequest(DeviceMethod.PUT, "/api/v1/cameras/$name/destinations/cloudflare", JSONObject(mapOf("url" to cloudflareTarget(app, track), "secret" to secret))),
                         "Publishing $name to Cloudflare.",
                     )
                 }
@@ -326,7 +326,7 @@ private fun ShareRow(link: ShareLink) {
             ActionButton(
                 label = "Turn off",
                 tonal = false,
-                request = DeviceRequest(DeviceMethod.DELETE, "/api/share/${link.id}"),
+                request = DeviceRequest(DeviceMethod.DELETE, "/api/v1/shares/${link.id}"),
                 success = "Link turned off.",
                 confirm = ActionConfirm("Turn off this link", "Turn off this link? Whoever has it stops being able to open the picture.", "Turn off"),
             )

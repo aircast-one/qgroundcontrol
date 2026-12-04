@@ -80,7 +80,7 @@ const SetupWizard = ({ view, onOpen }: { view: SetupView; onOpen: (href: string)
           {nav.later ? <TextButton onClick={close}>Finish setup later</TextButton> : null}
           {nav.next === 'next' ? <Button onClick={() => go(step + 1)}>Next →</Button> : null}
           {nav.next === 'skip' ? <OutlinedButton onClick={() => go(step + 1)}>Skip this step →</OutlinedButton> : null}
-          {nav.finish ? <ActionButton label="Go to the fly view" request={{ method: 'POST', path: '/api/setup/complete' }} onDone={close} /> : null}
+          {nav.finish ? <ActionButton label="Go to the fly view" request={{ method: 'POST', path: '/api/v1/setup/complete' }} onDone={close} /> : null}
         </div>
       </div>
     </>

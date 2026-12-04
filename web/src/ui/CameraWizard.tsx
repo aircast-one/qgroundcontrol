@@ -228,7 +228,7 @@ export const CameraWizard = ({
     if (cameraName === '') return notice.show('Name the camera first.', null);
     if (file === null) return notice.show('Choose a video file.', null);
     setUploading(true);
-    const { refusal, result } = await deviceUpload('PUT', `/api/streams/${encodeURIComponent(cameraName)}/file`, [{ name: 'file', file }]);
+    const { refusal, result } = await deviceUpload('PUT', `/api/v1/cameras/${encodeURIComponent(cameraName)}/file`, [{ name: 'file', file }]);
     setUploading(false);
     if (refusal === NO_ANSWER) return notice.show('Upload failed — check the file size and try again.', null);
     if (refusal !== null) return notice.show(errorOf(result, 'Upload failed.'), null);

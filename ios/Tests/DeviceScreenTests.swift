@@ -109,9 +109,9 @@ final class DeviceScreenTests: XCTestCase {
 
 final class DeviceViewTests: XCTestCase {
     func testADeviceUrlIsThePathItselfUntilADeviceIsConnectedAndOnTheDeviceAfter() {
-        XCTAssertEqual(resolveDeviceUrl("", "/api/views/aircraft"), "/api/views/aircraft")
-        XCTAssertEqual(resolveDeviceUrl("http://192.168.1.100", "/api/views/aircraft"), "http://192.168.1.100/api/views/aircraft")
-        XCTAssertEqual(resolveDeviceUrl("http://falcon.local:8080", "/api/logs"), "http://falcon.local:8080/api/logs")
+        XCTAssertEqual(resolveDeviceUrl("", "/api/v1/views/aircraft"), "/api/v1/views/aircraft")
+        XCTAssertEqual(resolveDeviceUrl("http://192.168.1.100", "/api/v1/views/aircraft"), "http://192.168.1.100/api/v1/views/aircraft")
+        XCTAssertEqual(resolveDeviceUrl("http://falcon.local:8080", "/api/v1/logs"), "http://falcon.local:8080/api/v1/logs")
     }
 
     func testTheCoresReadingSaysWhichDeviceAnsweredAndCarriesItsView() {

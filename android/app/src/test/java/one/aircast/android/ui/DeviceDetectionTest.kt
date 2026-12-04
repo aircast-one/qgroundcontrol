@@ -70,7 +70,7 @@ class DeviceDetectionTest {
 
     @Test
     fun `a model name is escaped into its path and its labels path`() {
-        assertEquals("/api/detect/models/aerial%20v2", modelPath("aerial v2"))
-        assertEquals("/api/detect/models/aerial%20v2/labels", labelsPath("aerial v2"))
+        assertEquals("/api/v1/detection/models/aerial%20v2", modelPath("aerial v2"))
+        assertEquals("/api/v1/detection/models/aerial%20v2/labels", labelsPath("aerial v2"))
     }
 }

@@ -3,8 +3,8 @@ import { NO_ANSWER, deviceAnswer, deviceReading, deviceRefusal, resolveDeviceUrl
 
 describe('DeviceViewTest', () => {
   it('a device URL is the path itself on the device, and the device address anywhere else', () => {
-    expect(resolveDeviceUrl('', '/api/views/aircraft')).toBe('/api/views/aircraft');
-    expect(resolveDeviceUrl('http://192.168.1.100', '/api/logs')).toBe('http://192.168.1.100/api/logs');
+    expect(resolveDeviceUrl('', '/api/v1/views/aircraft')).toBe('/api/v1/views/aircraft');
+    expect(resolveDeviceUrl('http://192.168.1.100', '/api/v1/logs')).toBe('http://192.168.1.100/api/v1/logs');
     expect(resolveDeviceUrl('http://falcon.local:8080', '/fly/')).toBe('http://falcon.local:8080/fly/');
   });
 

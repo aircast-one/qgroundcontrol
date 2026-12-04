@@ -1152,9 +1152,9 @@ def mission_download(file: str) -> dict:
 
 @mcp.tool()
 def discover_device_cameras(host: str) -> dict:
-    """Query an aircastd device for its configured camera paths (via /api/stream/config)
+    """Query an aircastd device for its configured camera paths (via /api/v1/settings/media)
     and the stream URLs QGC would use for each."""
-    with urllib.request.urlopen(f"http://{host}/api/stream/config", timeout=10) as resp:
+    with urllib.request.urlopen(f"http://{host}/api/v1/settings/media", timeout=10) as resp:
         config = json.load(resp)
     cameras = []
     for path, entry in (config.get("paths") or {}).items():
@@ -1175,7 +1175,7 @@ def configure_cameras(
     host: str, paths: list[str] | None = None, names: list[str] | None = None
 ) -> dict:
     """Configure QGC's cameras from an aircast device: camera 1 = RTSP, extras = WHEP.
-    With no `paths`, discovers the device's cameras via its /api/stream/config."""
+    With no `paths`, discovers the device's cameras via its /api/v1/settings/media."""
     if not paths:
         paths = [c["path"] for c in discover_device_cameras(host)["cameras"]]
     if not paths:

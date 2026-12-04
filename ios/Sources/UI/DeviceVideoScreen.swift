@@ -40,7 +40,7 @@ private struct RadioSection: View {
                     ),
                 ],
                 method: .PUT,
-                path: "/api/stream/wfb/radio",
+                path: "/api/v1/settings/radio",
                 submit: "Save",
                 success: "Radio settings applied.",
                 confirm: ActionConfirm(title: "Restart the radio?", text: "Change the radio and restart it? The link drops for a few seconds — do this on the ground.", confirm: "Restart"),
@@ -63,7 +63,7 @@ private struct SharingSection: View {
                 CopyRow(label: "Bridge Worker", text: sharing.baseUrl)
                 DeviceDestructiveButton(
                     label: "Turn off",
-                    request: DeviceRequest(method: .PUT, path: "/api/stream/cfbridge", body: deviceBody(SHARING_OFF)),
+                    request: DeviceRequest(method: .PUT, path: "/api/v1/settings/cloudflare", body: deviceBody(SHARING_OFF)),
                     success: "Public sharing turned off.",
                     confirm: ActionConfirm(title: "Turn off public sharing?", text: "Turn off public sharing? Existing share links stop working.", confirm: "Turn off")
                 )
@@ -78,14 +78,14 @@ private struct SharingSection: View {
                 DeviceForm(
                     fields: [DeviceField(name: "baseUrl", label: "Worker URL", value: sharing.baseUrl, placeholder: "https://aircast-cf-bridge.<you>.workers.dev", keyboard: .uri)],
                     method: .PUT,
-                    path: "/api/stream/cfbridge",
+                    path: "/api/v1/settings/cloudflare",
                     submit: "Connect",
                     success: "Public sharing is on.",
                     extra: ["signKey": sharing.signKey, "deviceToken": sharing.deviceToken]
                 )
                 DeviceDestructiveButton(
                     label: "Start over",
-                    request: DeviceRequest(method: .PUT, path: "/api/stream/cfbridge", body: deviceBody(SHARING_OFF)),
+                    request: DeviceRequest(method: .PUT, path: "/api/v1/settings/cloudflare", body: deviceBody(SHARING_OFF)),
                     success: "Setup cleared.",
                     confirm: ActionConfirm(title: "Start over?", text: "Discard the generated keys and start over?", confirm: "Discard")
                 )
@@ -95,7 +95,7 @@ private struct SharingSection: View {
                         "You host the bridge in your own Cloudflare account (free tier is plenty)."
                 )
                 DeviceButtonRow {
-                    ActionButton(label: "Set up public sharing", request: DeviceRequest(method: .POST, path: "/api/stream/cfbridge/keys"), success: "Keys generated — follow the deploy steps.")
+                    ActionButton(label: "Set up public sharing", request: DeviceRequest(method: .POST, path: "/api/v1/settings/cloudflare/keys"), success: "Keys generated — follow the deploy steps.")
                 }
             }
         }

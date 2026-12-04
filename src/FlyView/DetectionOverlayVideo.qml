@@ -37,7 +37,7 @@ Item {
     function _poll() {
         if (_apiBase === "" || _camera === "") return
         var xhr = new XMLHttpRequest()
-        xhr.open("GET", _apiBase + "/api/streams/" + encodeURIComponent(_camera) + "/detections")
+        xhr.open("GET", _apiBase + "/api/v1/cameras/" + encodeURIComponent(_camera) + "/detections")
         xhr.onreadystatechange = function() {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
             if (xhr.status !== 200) { root._boxes = []; canvas.requestPaint(); return }

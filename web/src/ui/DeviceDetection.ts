@@ -30,7 +30,7 @@ export const parseDetection = (json: unknown): DetectionView | null =>
 
 export const detecting = (view: DetectionView): boolean => view.cameras.some((camera) => camera.on);
 
-export const modelPath = (name: string): string => `/api/detect/models/${encodeURIComponent(name)}`;
+export const modelPath = (name: string): string => `/api/v1/detection/models/${encodeURIComponent(name)}`;
 
 export type ModelUpload = { readonly hef: File; readonly labels: File | null; readonly about: string; readonly use: boolean };
 
@@ -54,7 +54,7 @@ export const uploadMessage = (switched: boolean, use: boolean, cameraDetecting: 
       : { refusal: null, message: 'Model uploaded — use it from the list when you want it.' };
 
 export const uploadModel = async (upload: ModelUpload, cameraDetecting: boolean): Promise<UploadOutcome> => {
-  const { refusal, result } = await deviceUpload('POST', '/api/detect/models', modelFields(upload));
+  const { refusal, result } = await deviceUpload('POST', '/api/v1/detection/models', modelFields(upload));
   return refusal === null ? uploadMessage(isJson(result) && optBoolean(result, 'switched'), upload.use, cameraDetecting) : { refusal, message: '' };
 };
 

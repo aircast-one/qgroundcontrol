@@ -158,7 +158,7 @@ const CloudConnect = ({ cloud }: { cloud: CloudAccount }) => {
       <ButtonRow>
         <FilledTonalButton
           enabled={!action.busy}
-          onClick={() => void action.run({ method: 'POST', path: '/api/cloud/connect', body: { issuer } }, 'Sign-in started — the code appears here in a moment.').then((done) => (done ? draft.accept({ issuer }) : undefined))}
+          onClick={() => void action.run({ method: 'POST', path: '/api/v1/cloud/connection', body: { issuer } }, 'Sign-in started — the code appears here in a moment.').then((done) => (done ? draft.accept({ issuer }) : undefined))}
         >
           Connect
         </FilledTonalButton>
@@ -190,7 +190,7 @@ const SoftwareSection = ({ software }: { software: SoftwareStatus }) => (
         <div className="flex flex-wrap items-center gap-2">
           <ActionButton
             label={software.candidate.install}
-            request={{ method: 'POST', path: '/api/update' }}
+            request={{ method: 'POST', path: '/api/v1/update' }}
             success={software.candidate.success}
             confirm={{ title: 'Install the update?', text: software.candidate.confirm, confirm: 'Install' }}
           />
@@ -207,7 +207,7 @@ const SoftwareSection = ({ software }: { software: SoftwareStatus }) => (
       <Text typography="bodySmall" color={md('onSurfaceVariant')}>
         {software.checked}
       </Text>
-      {software.canCheck ? <ActionButton label="Check now" request={{ method: 'POST', path: '/api/update/check' }} success="Checked for updates." tonal={false} /> : null}
+      {software.canCheck ? <ActionButton label="Check now" request={{ method: 'POST', path: '/api/v1/update/check' }} success="Checked for updates." tonal={false} /> : null}
     </div>
   </DeviceSection>
 );
@@ -232,7 +232,7 @@ const ProvisionSteps = () => (
     </ol>
     <DeviceText text="The file carries the camera's own address, sign-in included — that is what makes it worth copying. Treat it like the password it contains." />
     <ButtonRow>
-      <LinkButton href={deviceUrl('/api/provision/export')} download>
+      <LinkButton href={deviceUrl('/api/v1/provision')} download>
         Export these settings
       </LinkButton>
     </ButtonRow>
@@ -259,7 +259,7 @@ const ResetSection = ({ hostname }: { hostname: string }) => {
           label={`Type ${hostname} to confirm`}
           expected={hostname}
           confirm="Reset"
-          onConfirm={(typed) => void action.run({ method: 'POST', path: '/api/setup/reset', body: { confirm: typed } }, 'Resetting — the device is rebooting to factory settings; reconnect in a minute.')}
+          onConfirm={(typed) => void action.run({ method: 'POST', path: '/api/v1/setup/reset', body: { confirm: typed } }, 'Resetting — the device is rebooting to factory settings; reconnect in a minute.')}
           onDismiss={() => setAsking(false)}
         />
       ) : null}

@@ -47,7 +47,7 @@ private struct SetupWizard: View {
     private func finish() {
         let notice = notice, finishing = finishing, navigation = navigation
         Task { @MainActor in
-            if await finishing.run(DeviceRequest(method: .POST, path: "/api/setup/complete"), notice: notice) { navigation.settingsOpen = false }
+            if await finishing.run(DeviceRequest(method: .POST, path: "/api/v1/setup/complete"), notice: notice) { navigation.settingsOpen = false }
         }
     }
 

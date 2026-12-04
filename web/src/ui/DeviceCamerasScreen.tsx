@@ -119,8 +119,8 @@ const CameraTile = ({ camera, onPick }: { camera: CameraView; onPick: () => void
       <DeviceSwitchRow
         title="Record to disk"
         checked={camera.recording}
-        on={{ method: 'PUT', path: `/api/streams/${camera.name}/record` }}
-        off={{ method: 'DELETE', path: `/api/streams/${camera.name}/record` }}
+        on={{ method: 'PUT', path: `/api/v1/cameras/${camera.name}/recording` }}
+        off={{ method: 'DELETE', path: `/api/v1/cameras/${camera.name}/recording` }}
         success={`Recording turned on for ${camera.name}.`}
         offSuccess={`Recording turned off for ${camera.name} — download it under Settings → Recordings.`}
       />

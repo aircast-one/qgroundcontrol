@@ -149,8 +149,8 @@ private fun CameraTile(camera: CameraView, onPick: () -> Unit) {
         DeviceSwitchRow(
             title = "Record to disk",
             checked = camera.recording,
-            on = DeviceRequest(DeviceMethod.PUT, "/api/streams/${camera.name}/record"),
-            off = DeviceRequest(DeviceMethod.DELETE, "/api/streams/${camera.name}/record"),
+            on = DeviceRequest(DeviceMethod.PUT, "/api/v1/cameras/${camera.name}/recording"),
+            off = DeviceRequest(DeviceMethod.DELETE, "/api/v1/cameras/${camera.name}/recording"),
             success = "Recording turned on for ${camera.name}.",
             offSuccess = "Recording turned off for ${camera.name} — download it under Settings → Recordings.",
         )

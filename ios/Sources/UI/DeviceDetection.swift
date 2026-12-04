@@ -47,7 +47,7 @@ func parseDetection(_ json: JSON) -> DetectionView? {
 
 func detecting(_ view: DetectionView) -> Bool { view.cameras.contains { $0.on } }
 
-let MODELS_PATH = "/api/detect/models"
+let MODELS_PATH = "/api/v1/detection/models"
 
 func modelPath(_ name: String) -> String { "\(MODELS_PATH)/\(uriComponent(name))" }
 

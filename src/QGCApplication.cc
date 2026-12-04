@@ -893,18 +893,18 @@ void QGCApplication::_setupFromDevice(const QString &host)
             (this->*apply)(bareHost, QJsonDocument::fromJson(reply->readAll()).object());
         });
     };
-    fetch(QStringLiteral("/api/stream/config"), &QGCApplication::_fetchDeviceWatchVia);
-    fetch(QStringLiteral("/api/telemetry/config"), &QGCApplication::_applyDeviceTelemetry);
+    fetch(QStringLiteral("/api/v1/settings/media"), &QGCApplication::_fetchDeviceWatchVia);
+    fetch(QStringLiteral("/api/v1/settings/telemetry"), &QGCApplication::_applyDeviceTelemetry);
 }
 
 void QGCApplication::_fetchDeviceWatchVia(const QString &host, const QJsonObject &config)
 {
     const int generation = _deviceSetupGeneration;
-    QNetworkReply *reply = _deviceSetupNetworkManager->get(QNetworkRequest(QUrl(QStringLiteral("http://%1/api/watch/via").arg(_deviceSetupHost))));
+    QNetworkReply *reply = _deviceSetupNetworkManager->get(QNetworkRequest(QUrl(QStringLiteral("http://%1/api/v1/watch/via").arg(_deviceSetupHost))));
     connect(reply, &QNetworkReply::finished, this, [this, reply, host, config, generation]() {
         reply->deleteLater();
         if (generation != _deviceSetupGeneration) {
-            qCDebug(QGCApplicationLog) << "Aircast device setup: ignored a reply from a superseded setup" << host << QStringLiteral("/api/watch/via");
+            qCDebug(QGCApplicationLog) << "Aircast device setup: ignored a reply from a superseded setup" << host << QStringLiteral("/api/v1/watch/via");
             return;
         }
         const QJsonObject via = reply->error() == QNetworkReply::NoError

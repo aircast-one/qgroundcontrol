@@ -194,7 +194,7 @@ pub fn stop(source: &Source) -> Value {
 
 pub fn pursue(source: &Source) -> Value {
     answer(
-        crate::http::send("POST", &source.pursue_url(), &JSON, None, TRACK_TIMEOUT),
+        crate::http::send("PUT", &source.pursue_url(), &JSON, None, TRACK_TIMEOUT),
         |_| None,
     )
 }
@@ -310,7 +310,7 @@ mod tests {
     fn a_point_locks_on_a_detection_and_a_rectangle_starts_the_visual_tracker() {
         assert_eq!(
             source().track_url(),
-            "http://falcon.local/api/streams/gimbal/track"
+            "http://falcon.local/api/v1/cameras/gimbal/track"
         );
         let refused = answer(
             Ok((

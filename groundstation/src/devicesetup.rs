@@ -3,9 +3,9 @@ use serde_json::Value;
 use crate::cameras::Camera;
 use crate::linkconfig::{Kind, LinkConfig};
 
-pub const STREAM_CONFIG: &str = "/api/stream/config";
-pub const TELEMETRY_CONFIG: &str = "/api/telemetry/config";
-pub const WATCH_VIA: &str = "/api/watch/via";
+pub const STREAM_CONFIG: &str = "/api/v1/settings/media";
+pub const TELEMETRY_CONFIG: &str = "/api/v1/settings/telemetry";
+pub const WATCH_VIA: &str = "/api/v1/watch/via";
 const VIDEO_SOURCE_WEBRTC: &str = "WebRTC (WHEP) Video Stream";
 const VIDEO_SOURCE_RTSP: &str = "RTSP Video Stream";
 const CLOUDFLARE: &str = "cloudflare";

@@ -189,8 +189,8 @@ private struct CameraTile: View {
             DeviceSwitchRow(
                 title: "Record to disk",
                 checked: camera.recording,
-                on: DeviceRequest(method: .PUT, path: "/api/streams/\(camera.name)/record"),
-                off: DeviceRequest(method: .DELETE, path: "/api/streams/\(camera.name)/record"),
+                on: DeviceRequest(method: .PUT, path: "/api/v1/cameras/\(camera.name)/recording"),
+                off: DeviceRequest(method: .DELETE, path: "/api/v1/cameras/\(camera.name)/recording"),
                 success: "Recording turned on for \(camera.name).",
                 offSuccess: "Recording turned off for \(camera.name) — download it under Settings → Recordings."
             )

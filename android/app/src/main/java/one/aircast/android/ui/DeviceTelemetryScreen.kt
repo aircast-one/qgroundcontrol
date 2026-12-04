@@ -103,7 +103,7 @@ private fun MavlinkEditor(view: TelemetryView) {
     val save = {
         scope.launch {
             endpointEditor(view.schemes, rows, view.settings.endpoints)?.let { saved ->
-                action.run(DeviceRequest(DeviceMethod.PUT, "/api/telemetry/config", JSONObject(mapOf("endpoints" to saved.endpoints, "baud" to baud))), "MAVLink settings applied.")
+                action.run(DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/telemetry", JSONObject(mapOf("endpoints" to saved.endpoints, "baud" to baud))), "MAVLink settings applied.")
             }
         }
     }
@@ -187,7 +187,7 @@ private fun GimbalSection(gimbal: TelemetryGimbal) {
                     DeviceField("mavlinkAddr", "MAVLink endpoint", gimbal.mavlinkAddr, placeholder = "127.0.0.1:14550", keyboard = KeyboardType.Uri),
                 ),
                 method = DeviceMethod.PUT,
-                path = "/api/gimbal/config",
+                path = "/api/v1/settings/gimbal",
                 submit = "Save",
                 success = "Gimbal settings applied.",
                 note = "Takes effect on save — no reboot. Changing the make resets the model and address to that make's defaults if the old ones do not fit.",
@@ -196,7 +196,7 @@ private fun GimbalSection(gimbal: TelemetryGimbal) {
     }
 }
 
-private fun dropperEnabled(enabled: Boolean): DeviceRequest = DeviceRequest(DeviceMethod.PUT, "/api/dropper/config", JSONObject().put("enabled", enabled))
+private fun dropperEnabled(enabled: Boolean): DeviceRequest = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/dropper", JSONObject().put("enabled", enabled))
 
 @Composable
 private fun DropperSection(dropper: TelemetryDropper) {

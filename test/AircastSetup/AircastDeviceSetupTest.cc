@@ -75,14 +75,14 @@ public:
         for (const QString &camera : cameras) {
             paths.insert(camera, QJsonObject{{QStringLiteral("source"), QStringLiteral("rtsp://192.168.144.25:8554/main")}});
         }
-        routes.insert(QStringLiteral("/api/stream/config"),
+        routes.insert(QStringLiteral("/api/v1/settings/media"),
                       QJsonDocument(QJsonObject{{QStringLiteral("paths"), paths}}).toJson(QJsonDocument::Compact));
         QJsonObject telemetry{{QStringLiteral("baud"), 115200},
                               {QStringLiteral("endpoints"), QJsonArray::fromStringList(telemetryEndpoints)}};
         if (!cloud.isEmpty()) {
             telemetry.insert(QStringLiteral("cloud"), cloud);
         }
-        routes.insert(QStringLiteral("/api/telemetry/config"), QJsonDocument(telemetry).toJson(QJsonDocument::Compact));
+        routes.insert(QStringLiteral("/api/v1/settings/telemetry"), QJsonDocument(telemetry).toJson(QJsonDocument::Compact));
     }
 
     QJsonObject cloud;
@@ -167,7 +167,7 @@ void AircastDeviceSetupTest::_camerasTheDeviceSteersToCloudflareAreWatchedThroug
 {
     FakeAircastd device;
     device.setDevice({QStringLiteral("cam1"), QStringLiteral("cam2"), QStringLiteral("cam3")}, {QStringLiteral("udps:0.0.0.0:14550")});
-    device.routes.insert(QStringLiteral("/api/watch/via"),
+    device.routes.insert(QStringLiteral("/api/v1/watch/via"),
                          QJsonDocument(QJsonObject{{QStringLiteral("cam1"), QStringLiteral("cloudflare")},
                                                    {QStringLiteral("cam3"), QStringLiteral("cloudflare")}}).toJson(QJsonDocument::Compact));
 

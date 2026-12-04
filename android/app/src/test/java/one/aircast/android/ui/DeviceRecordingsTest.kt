@@ -40,8 +40,8 @@ class DeviceRecordingsTest {
 
     @Test
     fun `a segment is deleted by its start, escaped`() {
-        assertEquals("/api/recordings/cam2?start=2026-10-18T10%3A00%3A00%2B04%3A00", segmentPath("cam2", segment))
-        assertEquals("/api/streams/cam2/record", recordPath("cam2"))
+        assertEquals("/api/v1/cameras/cam2/recordings?start=2026-10-18T10%3A00%3A00%2B04%3A00", segmentPath("cam2", segment))
+        assertEquals("/api/v1/cameras/cam2/recording", recordPath("cam2"))
     }
 
     @Test

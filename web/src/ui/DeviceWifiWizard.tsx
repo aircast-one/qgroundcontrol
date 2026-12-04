@@ -81,7 +81,7 @@ export const WifiWizard = ({ reopen }: { reopen: WifiReopen }) => {
   const [scan, setScan] = useState<WifiScan | null | 'failed'>(null);
   const runScan = () => {
     setScanning(true);
-    void deviceRead('/api/network/wifi/scan', parseWifiScan).then((found) => {
+    void deviceRead('/api/v1/network/wifi/networks', parseWifiScan).then((found) => {
       setScanning(false);
       setScan(found ?? 'failed');
     });
@@ -103,7 +103,7 @@ export const WifiWizard = ({ reopen }: { reopen: WifiReopen }) => {
     const attempt = join.attempt + 1;
     setJoin({ attempt, target, status: `Switching to “${target}”…`, instructions: true });
     setJoining(true);
-    void deviceCall('POST', '/api/network/wifi', { ssid: target, psk }).then((refusal) => setJoin((current) => (current.attempt === attempt ? joinOutcome(current, refusal) : current)));
+    void deviceCall('POST', '/api/v1/network/wifi/join', { ssid: target, psk }).then((refusal) => setJoin((current) => (current.attempt === attempt ? joinOutcome(current, refusal) : current)));
   };
   const back = () => {
     setJoining(false);

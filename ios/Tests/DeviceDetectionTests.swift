@@ -61,8 +61,8 @@ final class DeviceDetectionTests: XCTestCase {
     }
 
     func testAModelNameIsEscapedIntoItsPathAndItsLabelsPath() {
-        XCTAssertEqual(modelPath("aerial v2"), "/api/detect/models/aerial%20v2")
-        XCTAssertEqual(labelsPath("aerial v2"), "/api/detect/models/aerial%20v2/labels")
+        XCTAssertEqual(modelPath("aerial v2"), "/api/v1/detection/models/aerial%20v2")
+        XCTAssertEqual(labelsPath("aerial v2"), "/api/v1/detection/models/aerial%20v2/labels")
     }
 
     func testAnUploadPartNamesItsFileOrCarriesItsValue() {

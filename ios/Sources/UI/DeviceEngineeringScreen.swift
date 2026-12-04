@@ -11,7 +11,7 @@ struct DeviceEngineeringScreen: View {
                 BackendSection(backend: view.backend)
                 PublishSection(publish: view.publish, onOpen: props.onOpen)
                 Section {
-                    LinkButton(href: resolveDeviceUrl(origin, "/api/logs"), text: "Download logs", look: .Text, icon: .download)
+                    LinkButton(href: resolveDeviceUrl(origin, "/api/v1/logs"), text: "Download logs", look: .Text, icon: .download)
                 } header: {
                     SectionHeader(text: "Device logs")
                 } footer: {
@@ -35,7 +35,7 @@ private struct BackendSection: View {
             DeviceButtonRow {
                 ActionButton(
                     label: backend.label,
-                    request: DeviceRequest(method: .PUT, path: "/api/stream/media-backend", body: deviceBody(["backend": backend.switchTo])),
+                    request: DeviceRequest(method: .PUT, path: "/api/v1/settings/media-backend", body: deviceBody(["backend": backend.switchTo])),
                     success: backend.success,
                     confirm: ActionConfirm(title: "Restart the device?", text: backend.confirm, confirm: "Switch")
                 )
@@ -103,7 +103,7 @@ private struct SignInEditor: View {
     }
 
     private func save() {
-        let request = DeviceRequest(method: .PUT, path: "/api/stream/sfu/oauth", body: deviceBody(signInBody(publish, mode, edits)))
+        let request = DeviceRequest(method: .PUT, path: "/api/v1/settings/cloud-sign-in", body: deviceBody(signInBody(publish, mode, edits)))
         let notice = notice, action = action
         Task { @MainActor in _ = await action.run(request, success: "Publishing sign-in saved.", notice: notice) }
     }
@@ -168,8 +168,8 @@ private struct DiagnosticsOfferCard: View {
             Text(offer.title).font(.subheadline.weight(.semibold))
             Text(offer.text).font(.body)
             DeviceButtonRow {
-                ActionButton(label: offer.accept, request: DeviceRequest(method: .POST, path: "/api/diagnostics/offer", body: deviceBody(["accept": "true", "endpoint": offer.endpoint])), success: "Streaming logs to Aircast.")
-                ActionButton(label: offer.dismiss, request: DeviceRequest(method: .POST, path: "/api/diagnostics/offer", body: deviceBody(["accept": "false"])), success: "Not sharing logs.", tonal: false)
+                ActionButton(label: offer.accept, request: DeviceRequest(method: .POST, path: "/api/v1/diagnostics/sessions", body: deviceBody(["accept": "true", "endpoint": offer.endpoint])), success: "Streaming logs to Aircast.")
+                ActionButton(label: offer.dismiss, request: DeviceRequest(method: .POST, path: "/api/v1/diagnostics/sessions", body: deviceBody(["accept": "false"])), success: "Not sharing logs.", tonal: false)
             }
         }
         .foregroundStyle(theme.colors.onPrimaryContainer)
@@ -195,8 +195,8 @@ private struct DiagnosticsSection: View {
             DeviceSwitchRow(
                 title: "Stream this device's logs",
                 checked: diagnostics.streaming,
-                on: DeviceRequest(method: .PUT, path: "/api/diagnostics", body: deviceBody(["enabled": "true"])),
-                off: DeviceRequest(method: .PUT, path: "/api/diagnostics", body: deviceBody(["enabled": "false"])),
+                on: DeviceRequest(method: .PUT, path: "/api/v1/diagnostics", body: deviceBody(["enabled": "true"])),
+                off: DeviceRequest(method: .PUT, path: "/api/v1/diagnostics", body: deviceBody(["enabled": "false"])),
                 success: "Streaming logs.",
                 offSuccess: "Stopped streaming logs.",
                 enabled: diagnostics.canStream,
@@ -224,7 +224,7 @@ private struct DiagnosticsForm: View {
     private func refused(_ field: String) -> Bool { action.refusal?.field == field }
 
     private func save() {
-        let request = DeviceRequest(method: .POST, path: "/api/diagnostics/config", body: deviceBody(["endpoint": endpoint, "token": token]))
+        let request = DeviceRequest(method: .PUT, path: "/api/v1/settings/diagnostics", body: deviceBody(["endpoint": endpoint, "token": token]))
         let notice = notice, action = action
         Task { @MainActor in _ = await action.run(request, success: "Diagnostics endpoint saved.", notice: notice) }
     }

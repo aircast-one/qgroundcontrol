@@ -55,7 +55,7 @@ private struct LimitPicker: View {
 
     private func save(_ value: String) {
         picked = value
-        let request = DeviceRequest(method: .PUT, path: "/api/recordings/limits", body: deviceBody(["maxBytes": value]))
+        let request = DeviceRequest(method: .PUT, path: "/api/v1/settings/recordings", body: deviceBody(["maxBytes": value]))
         let notice = notice, action = action, previous = limit.value
         Task { @MainActor in
             if !(await action.run(request, success: "Recording limit saved.", notice: notice)) { picked = previous }

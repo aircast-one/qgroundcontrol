@@ -34,7 +34,7 @@ private fun RadioSection(radio: RadioSettings) {
                     ),
                 ),
                 method = DeviceMethod.PUT,
-                path = "/api/stream/wfb/radio",
+                path = "/api/v1/settings/radio",
                 submit = "Save",
                 success = "Radio settings applied.",
                 confirm = ActionConfirm("Restart the radio?", "Change the radio and restart it? The link drops for a few seconds — do this on the ground.", "Restart"),
@@ -55,7 +55,7 @@ private fun SharingSection(sharing: PublicSharing) {
                 ButtonRow {
                     ActionButton(
                         label = "Turn off",
-                        request = DeviceRequest(DeviceMethod.PUT, "/api/stream/cfbridge", JSONObject(SHARING_OFF)),
+                        request = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/cloudflare", JSONObject(SHARING_OFF)),
                         success = "Public sharing turned off.",
                         confirm = ActionConfirm("Turn off public sharing?", "Turn off public sharing? Existing share links stop working.", "Turn off"),
                     )
@@ -72,7 +72,7 @@ private fun SharingSection(sharing: PublicSharing) {
                 DeviceForm(
                     fields = listOf(DeviceField("baseUrl", "Worker URL", sharing.baseUrl, placeholder = "https://aircast-cf-bridge.<you>.workers.dev", keyboard = KeyboardType.Uri)),
                     method = DeviceMethod.PUT,
-                    path = "/api/stream/cfbridge",
+                    path = "/api/v1/settings/cloudflare",
                     submit = "Connect",
                     success = "Public sharing is on.",
                     extra = mapOf("signKey" to sharing.signKey, "deviceToken" to sharing.deviceToken),
@@ -80,7 +80,7 @@ private fun SharingSection(sharing: PublicSharing) {
                 ButtonRow {
                     ActionButton(
                         label = "Start over",
-                        request = DeviceRequest(DeviceMethod.PUT, "/api/stream/cfbridge", JSONObject(SHARING_OFF)),
+                        request = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/cloudflare", JSONObject(SHARING_OFF)),
                         success = "Setup cleared.",
                         confirm = ActionConfirm("Start over?", "Discard the generated keys and start over?", "Discard"),
                         tonal = false,
@@ -92,7 +92,7 @@ private fun SharingSection(sharing: PublicSharing) {
                     "Give a camera that publishes to Cloudflare Realtime a public share link — anyone opens it in a browser, no login and no VPN, and it keeps working even if the cloud backend is down. " +
                         "You host the bridge in your own Cloudflare account (free tier is plenty).",
                 )
-                ButtonRow { ActionButton("Set up public sharing", DeviceRequest(DeviceMethod.POST, "/api/stream/cfbridge/keys"), "Keys generated — follow the deploy steps.") }
+                ButtonRow { ActionButton("Set up public sharing", DeviceRequest(DeviceMethod.POST, "/api/v1/settings/cloudflare/keys"), "Keys generated — follow the deploy steps.") }
             }
         }
     }

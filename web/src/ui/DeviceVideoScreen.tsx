@@ -27,7 +27,7 @@ const RadioSection = ({ radio }: { radio: RadioSettings }) => (
     <DeviceText text="The channel has to match the ground station exactly — a mismatch looks the same as a dead radio. Saving restarts the radio, so the link drops for a few seconds." />
     <DeviceForm
       method="PUT"
-      path="/api/stream/wfb/radio"
+      path="/api/v1/settings/radio"
       submit="Save"
       success="Radio settings applied."
       note="Restarts the radio."
@@ -53,7 +53,7 @@ const SharingSection = ({ sharing }: { sharing: PublicSharing }) => (
         <ButtonRow>
           <ActionButton
             label="Turn off"
-            request={{ method: 'PUT', path: '/api/stream/cfbridge', body: SHARING_OFF }}
+            request={{ method: 'PUT', path: '/api/v1/settings/cloudflare', body: SHARING_OFF }}
             success="Public sharing turned off."
             confirm={{ title: 'Turn off public sharing?', text: 'Turn off public sharing? Existing share links stop working.', confirm: 'Turn off' }}
           />
@@ -74,7 +74,7 @@ const SharingSection = ({ sharing }: { sharing: PublicSharing }) => (
         <StepText step={3} title="Paste the Worker URL Cloudflare gives you" />
         <DeviceForm
           method="PUT"
-          path="/api/stream/cfbridge"
+          path="/api/v1/settings/cloudflare"
           submit="Connect"
           success="Public sharing is on."
           extra={{ signKey: sharing.signKey, deviceToken: sharing.deviceToken }}
@@ -84,7 +84,7 @@ const SharingSection = ({ sharing }: { sharing: PublicSharing }) => (
           <ActionButton
             label="Start over"
             tonal={false}
-            request={{ method: 'PUT', path: '/api/stream/cfbridge', body: SHARING_OFF }}
+            request={{ method: 'PUT', path: '/api/v1/settings/cloudflare', body: SHARING_OFF }}
             success="Setup cleared."
             confirm={{ title: 'Start over?', text: 'Discard the generated keys and start over?', confirm: 'Discard' }}
           />
@@ -94,7 +94,7 @@ const SharingSection = ({ sharing }: { sharing: PublicSharing }) => (
       <>
         <DeviceText text="Give a camera that publishes to Cloudflare Realtime a public share link — anyone opens it in a browser, no login and no VPN, and it keeps working even if the cloud backend is down. You host the bridge in your own Cloudflare account (free tier is plenty)." />
         <ButtonRow>
-          <ActionButton label="Set up public sharing" request={{ method: 'POST', path: '/api/stream/cfbridge/keys' }} success="Keys generated — follow the deploy steps." />
+          <ActionButton label="Set up public sharing" request={{ method: 'POST', path: '/api/v1/settings/cloudflare/keys' }} success="Keys generated — follow the deploy steps." />
         </ButtonRow>
       </>
     )}

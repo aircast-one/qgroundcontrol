@@ -117,7 +117,7 @@ const MavlinkEditor = ({ view }: { view: TelemetryView }) => {
   const change = (index: number, next: EndpointRow) => setRows(rows.map((row, at) => (at === index ? next : row)));
   const save = async () => {
     const saved = await endpointEditor(view.schemes, rows, view.settings.endpoints);
-    if (saved === null || !(await action.run({ method: 'PUT', path: '/api/telemetry/config', body: { endpoints: saved.endpoints, baud } }, 'MAVLink settings applied.'))) return;
+    if (saved === null || !(await action.run({ method: 'PUT', path: '/api/v1/settings/telemetry', body: { endpoints: saved.endpoints, baud } }, 'MAVLink settings applied.'))) return;
     typed.accept({ rows });
     typedBaud.accept({ baud });
   };
@@ -201,7 +201,7 @@ const GimbalSection = ({ gimbal }: { gimbal: GimbalSettings }) => (
     <DeviceText text={gimbal.about} />
     <DeviceForm
       method="PUT"
-      path="/api/gimbal/config"
+      path="/api/v1/settings/gimbal"
       submit="Save"
       success="Gimbal settings applied."
       note="Takes effect on save — no reboot. Changing the make resets the model and address to that make's defaults if the old ones do not fit."
@@ -223,8 +223,8 @@ const DropperSection = ({ dropper }: { dropper: DropperSettings }) => (
       title={dropper.switchLabel}
       detail={dropper.detail}
       checked={dropper.on}
-      on={{ method: 'PUT', path: '/api/dropper/config', body: { enabled: true } }}
-      off={{ method: 'PUT', path: '/api/dropper/config', body: { enabled: false } }}
+      on={{ method: 'PUT', path: '/api/v1/settings/dropper', body: { enabled: true } }}
+      off={{ method: 'PUT', path: '/api/v1/settings/dropper', body: { enabled: false } }}
       success="Dropper on."
       offSuccess="Dropper off."
     />

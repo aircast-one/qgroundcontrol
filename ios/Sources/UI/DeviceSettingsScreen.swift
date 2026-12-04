@@ -123,7 +123,7 @@ private struct CloudConnect: View {
     }
 
     private func connect() {
-        let request = DeviceRequest(method: .POST, path: "/api/cloud/connect", body: deviceBody(["issuer": issuer]))
+        let request = DeviceRequest(method: .POST, path: "/api/v1/cloud/connection", body: deviceBody(["issuer": issuer]))
         let notice = notice, action = action
         Task { @MainActor in _ = await action.run(request, success: "Sign-in started — the code appears here in a moment.", notice: notice) }
     }
@@ -177,7 +177,7 @@ private struct SoftwareSection: View {
                     HStack(spacing: Space.s2) {
                         ActionButton(
                             label: candidate.install,
-                            request: DeviceRequest(method: .POST, path: "/api/update"),
+                            request: DeviceRequest(method: .POST, path: "/api/v1/update"),
                             success: candidate.success,
                             confirm: ActionConfirm(title: "Install the update?", text: candidate.confirm, confirm: "Install")
                         )
@@ -193,7 +193,7 @@ private struct SoftwareSection: View {
             HStack(spacing: Space.s2) {
                 Text(software.checked).font(.footnote).foregroundStyle(Color.secondary).frame(maxWidth: .infinity, alignment: .leading)
                 if software.canCheck {
-                    ActionButton(label: "Check now", request: DeviceRequest(method: .POST, path: "/api/update/check"), success: "Checked for updates.", tonal: false)
+                    ActionButton(label: "Check now", request: DeviceRequest(method: .POST, path: "/api/v1/update/check"), success: "Checked for updates.", tonal: false)
                 }
             }
         }
@@ -219,7 +219,7 @@ private struct ProvisionSteps: View {
                 }
             }
             DeviceText(text: "The file carries the camera's own address, sign-in included — that is what makes it worth copying. Treat it like the password it contains.")
-            DeviceButtonRow { LinkButton(href: resolveDeviceUrl(origin, "/api/provision/export"), text: "Export these settings", icon: .download) }
+            DeviceButtonRow { LinkButton(href: resolveDeviceUrl(origin, "/api/v1/provision"), text: "Export these settings", icon: .download) }
             DeviceStatusLine(text: "Airframes two through five are this one with a different serial.")
         }
     }
@@ -233,7 +233,7 @@ private struct ResetSection: View {
     @State private var typed = ""
 
     private func reset(_ confirm: String) {
-        let request = DeviceRequest(method: .POST, path: "/api/setup/reset", body: deviceBody(["confirm": confirm]))
+        let request = DeviceRequest(method: .POST, path: "/api/v1/setup/reset", body: deviceBody(["confirm": confirm]))
         let notice = notice, action = action
         Task { @MainActor in
             _ = await action.run(request, success: "Resetting — the device is rebooting to factory settings; reconnect in a minute.", notice: notice)

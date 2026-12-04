@@ -45,9 +45,9 @@ internal fun parseRecordings(json: JSONObject): RecordingsView? =
 
 internal fun lowersLimit(current: String, picked: String): Boolean = picked.toLongOrNull()?.let { next -> current.toLongOrNull()?.let { next < it } } == true
 
-internal fun recordPath(camera: String): String = "/api/streams/${uriComponent(camera)}/record"
+internal fun recordPath(camera: String): String = "/api/v1/cameras/${uriComponent(camera)}/recording"
 
-internal fun recordingsPath(camera: String): String = "/api/recordings/${uriComponent(camera)}"
+internal fun recordingsPath(camera: String): String = "/api/v1/cameras/${uriComponent(camera)}/recordings"
 
 internal fun segmentPath(camera: String, segment: RecordingSegment): String = "${recordingsPath(camera)}?start=${uriComponent(segment.at)}"
 
