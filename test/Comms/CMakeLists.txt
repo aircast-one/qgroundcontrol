@@ -15,6 +15,8 @@ target_sources(${CMAKE_PROJECT_NAME}
         RadiomasterAx12Test.h
         SkydroidH16LinksTest.cc
         SkydroidH16LinksTest.h
+        UDPLinkTest.cc
+        UDPLinkTest.h
         QGCSerialPortInfoTest.h
 )
 
@@ -29,3 +31,4 @@ add_qgc_test(LogReplayLinkTest LABELS Unit Comms)
 add_qgc_test(MAVLinkV1TrafficTest LABELS Integration Comms)
 add_qgc_test(QGCSerialPortInfoTest LABELS Unit Comms)
 add_qgc_test(RadiomasterAx12Test LABELS Unit Comms)
+add_qgc_test(UDPLinkTest LABELS Unit Comms)

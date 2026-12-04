@@ -41,8 +41,6 @@ namespace {
     }
 }
 
-/*===========================================================================*/
-
 UDPConfiguration::UDPConfiguration(const QString &name, QObject *parent)
     : LinkConfiguration(name, parent)
 {
@@ -273,8 +271,6 @@ QString UDPConfiguration::_getIpAddress(const QString &address)
     return QString();
 }
 
-/*===========================================================================*/
-
 const QHostAddress UDPWorker::_multicastGroup = QHostAddress(QStringLiteral("224.0.0.1"));
 
 UDPWorker::UDPWorker(const UDPConfiguration *config, QObject *parent)
@@ -293,7 +289,6 @@ UDPWorker::~UDPWorker()
 
 bool UDPWorker::isConnected() const
 {
-    // Called cross-thread from UDPLink; must not touch the thread-affine _socket
     return _isConnected;
 }
 
@@ -328,8 +323,6 @@ void UDPWorker::setupSocket()
     });
 
     if (UDPLinkLog().isDebugEnabled()) {
-        // (void) connect(_socket, &QUdpSocket::bytesWritten, this, &UDPWorker::_onSocketBytesWritten);
-
         (void) QObject::connect(_socket, &QUdpSocket::hostFound, this, []() {
             qCDebug(UDPLinkLog) << "UDP Host Found";
         });
@@ -356,11 +349,6 @@ void UDPWorker::connectLink()
             emit errorOccurred(tr("Failed to bind UDP socket to port"));
             _errorEmitted = true;
         }
-
-        // Disconnecting here on autoconnect will cause continuous error popups
-        /*if (!_udpConfig->isAutoConnect()) {
-            _onSocketDisconnected();
-        }*/
 
         return;
     }
@@ -397,7 +385,6 @@ void UDPWorker::writeData(const QByteArray &data)
 
     QMutexLocker locker(&_sessionTargetsMutex);
 
-    // Send to all manually targeted systems
     for (const std::shared_ptr<UDPClient> &target : _udpConfig->targetHosts()) {
         if (target->address.isNull()) {
             continue;
@@ -409,7 +396,6 @@ void UDPWorker::writeData(const QByteArray &data)
         }
     }
 
-    // Send to all connected systems
     for (const std::shared_ptr<UDPClient> &target: _sessionTargets) {
         if (_socket->writeDatagram(data, target->address, target->port) < 0) {
             qCWarning(UDPLinkLog) << "Could Not Send Data - Write Failed!";
@@ -444,17 +430,10 @@ void UDPWorker::_onSocketReadyRead()
         return;
     }
 
-    const qint64 byteCount = _socket->pendingDatagramSize();
-    if (byteCount <= 0) {
-        emit errorOccurred(tr("Could Not Read Data - No Data Available!"));
-        return;
-    }
-
     QByteArray buffer;
     buffer.reserve(BUFFER_TRIGGER_SIZE);
     QElapsedTimer timer;
     timer.start();
-    bool received = false;
     while (_socket->hasPendingDatagrams()) {
         const QNetworkDatagram datagramIn = _socket->receiveDatagram();
         if (datagramIn.isNull() || datagramIn.data().isEmpty()) {
@@ -464,7 +443,6 @@ void UDPWorker::_onSocketReadyRead()
         (void) buffer.append(datagramIn.data());
 
         if ((buffer.size() > BUFFER_TRIGGER_SIZE) || (timer.elapsed() > RECEIVE_TIME_LIMIT_MS)) {
-            received = true;
             emit dataReceived(buffer);
             buffer.clear();
             (void) timer.restart();
@@ -481,8 +459,7 @@ void UDPWorker::_onSocketReadyRead()
         locker.unlock();
     }
 
-    if (!received && buffer.isEmpty()) {
-        qCWarning(UDPLinkLog) << "No Data Available to Read!";
+    if (buffer.isEmpty()) {
         return;
     }
 
@@ -504,8 +481,6 @@ void UDPWorker::_onSocketErrorOccurred(QUdpSocket::SocketError error)
         _errorEmitted = true;
     }
 }
-
-/*===========================================================================*/
 
 UDPLink::UDPLink(SharedLinkConfigurationPtr &config, QObject *parent)
     : LinkInterface(config, parent)
@@ -534,15 +509,11 @@ UDPLink::UDPLink(SharedLinkConfigurationPtr &config, QObject *parent)
 UDPLink::~UDPLink()
 {
     if (isConnected()) {
-        // Queued, not blocking: keeps a wedged worker from hanging the destructor before
-        // _shutdownWorkerThread can bound the wait. If quit() beats the queued call,
-        // ~UDPWorker still disconnects on thread finish.
         (void) QMetaObject::invokeMethod(_worker, "disconnectLink", Qt::QueuedConnection);
         _onDisconnected();
     }
 
-    // No terminate: it could kill the worker while it holds _sessionTargetsMutex
-    _shutdownWorkerThread(_workerThread, UDPLinkLog(), false /* allowTerminate */);
+    _shutdownWorkerThread(_workerThread, UDPLinkLog(), false);
 
     qCDebug(UDPLinkLog) << this;
 }
