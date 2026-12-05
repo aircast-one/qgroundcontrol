@@ -209,6 +209,7 @@ constexpr gint64 kJitterAdaptIntervalUs = G_USEC_PER_SEC;
 constexpr guint kJitterStepUpMs = 40;
 constexpr guint kJitterRtxMarginMs = 50;
 constexpr guint kJitterCapMs = 500;
+constexpr gint64 kKeyframeWaitLimitUs = 5 * G_USEC_PER_SEC;
 
 struct JitterAdapter
 {
@@ -278,11 +279,43 @@ void requestRetransmission(GstElement *, GObject *transceiver, gpointer)
     g_object_set(transceiver, "do-nack", TRUE, nullptr);
 }
 
-void singleThreadSoftwareHevc(GstBin *, GstBin *, GstElement *element, gpointer)
+struct KeyframeGate {
+    bool waiting = false;
+    gint64 waitingSinceUs = 0;
+};
+
+GstPadProbeReturn dropUntilKeyframe(GstPad *, GstPadProbeInfo *info, gpointer data)
+{
+    auto *const gate = static_cast<KeyframeGate *>(data);
+    const guint flags = GST_BUFFER_FLAGS(GST_PAD_PROBE_INFO_BUFFER(info));
+    const gint64 now = g_get_monotonic_time();
+    if ((flags & GST_BUFFER_FLAG_DISCONT) && !gate->waiting) {
+        gate->waiting = true;
+        gate->waitingSinceUs = now;
+    }
+    if (!gate->waiting) {
+        return GST_PAD_PROBE_OK;
+    }
+    if (!(flags & GST_BUFFER_FLAG_DELTA_UNIT) || (now - gate->waitingSinceUs) >= kKeyframeWaitLimitUs) {
+        gate->waiting = false;
+        return GST_PAD_PROBE_OK;
+    }
+    return GST_PAD_PROBE_DROP;
+}
+
+void configureVideoDecoder(GstBin *, GstBin *, GstElement *element, gpointer)
 {
     GstElementFactory *const factory = gst_element_get_factory(element);
-    if (factory && g_str_equal(GST_OBJECT_NAME(factory), "avdec_h265")) {
+    if (!factory || !gst_element_factory_list_is_type(factory, GST_ELEMENT_FACTORY_TYPE_DECODER | GST_ELEMENT_FACTORY_TYPE_MEDIA_VIDEO)) {
+        return;
+    }
+    if (g_str_equal(GST_OBJECT_NAME(factory), "avdec_h265")) {
         g_object_set(element, "max-threads", 1, nullptr);
+    }
+    if (GstPad *const sink = gst_element_get_static_pad(element, "sink")) {
+        gst_pad_add_probe(sink, GST_PAD_PROBE_TYPE_BUFFER, dropUntilKeyframe, new KeyframeGate{},
+                          [](gpointer gate) { delete static_cast<KeyframeGate *>(gate); });
+        gst_object_unref(sink);
     }
 }
 
@@ -688,7 +721,7 @@ bool qgc_video_start(int channel, const char *pipelineDescription)
     }
 
     applyWhepLatency(GST_BIN(target->pipeline));
-    g_signal_connect(target->pipeline, "deep-element-added", G_CALLBACK(singleThreadSoftwareHevc), nullptr);
+    g_signal_connect(target->pipeline, "deep-element-added", G_CALLBACK(configureVideoDecoder), nullptr);
 
     if (GstBus *const bus = gst_element_get_bus(target->pipeline)) {
         gst_bus_set_sync_handler(bus, onBusMessage, target, nullptr);
