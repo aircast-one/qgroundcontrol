@@ -206,6 +206,27 @@ void GStreamerTest::_testSourceFactoryAdaptJitterLatency()
     QCOMPARE(adaptJitterLatencyMs(40, 40, true, 0), 80u);
 }
 
+void GStreamerTest::_testSourceFactoryKeyframeGate()
+{
+    using GStreamer::SourceFactory::KeyframeGate;
+    using GStreamer::SourceFactory::keyframeGateDrops;
+    const auto keyframe = static_cast<GstBufferFlags>(0);
+    const auto delta = GST_BUFFER_FLAG_DELTA_UNIT;
+    const auto deltaAfterLoss = static_cast<GstBufferFlags>(GST_BUFFER_FLAG_DISCONT | GST_BUFFER_FLAG_DELTA_UNIT);
+
+    KeyframeGate gate;
+    QVERIFY2(!keyframeGateDrops(gate, delta, 0), "an unbroken stream must pass every frame");
+    QVERIFY2(keyframeGateDrops(gate, deltaAfterLoss, 1000), "a frame after a loss predicts from a missing reference");
+    QVERIFY2(keyframeGateDrops(gate, delta, 2000), "every frame until the next keyframe must be held back");
+    QVERIFY2(!keyframeGateDrops(gate, keyframe, 3000), "the next keyframe must resume the picture");
+    QVERIFY(!keyframeGateDrops(gate, delta, 4000));
+
+    QVERIFY(keyframeGateDrops(gate, deltaAfterLoss, 10'000));
+    QVERIFY(keyframeGateDrops(gate, delta, 10'000 + 4 * G_USEC_PER_SEC));
+    QVERIFY2(!keyframeGateDrops(gate, delta, 10'000 + 5 * G_USEC_PER_SEC),
+             "a stream without keyframes must not stay frozen forever");
+}
+
 void GStreamerTest::_testSourceFactoryRejectsBadUri()
 {
     ignoreLogMessage("Video.GStreamer.GstSourceFactory", QtCriticalMsg,
@@ -298,16 +319,10 @@ void GStreamerTest::_testSourceFactoryUdp265UsesExplicitDepayAndParser()
 
     GstElement* depay = findChildByFactoryName(bin, "rtph265depay");
     QVERIFY2(depay, "udp265:// must depayload H265 RTP explicitly");
-    const std::pair<const char*, const char*> keyframeProperties[] = {
-        {"wait-for-keyframe", "a lost packet must freeze the picture until the next keyframe, not smear it"},
-        {"request-keyframe", "a lost packet must ask the sender for a keyframe instead of waiting for the next GOP"},
-    };
-    for (const auto& [property, reason] : keyframeProperties) {
-        if (g_object_class_find_property(G_OBJECT_GET_CLASS(depay), property)) {
-            gboolean enabled = FALSE;
-            g_object_get(depay, property, &enabled, nullptr);
-            QVERIFY2(enabled, reason);
-        }
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(depay), "request-keyframe")) {
+        gboolean enabled = FALSE;
+        g_object_get(depay, "request-keyframe", &enabled, nullptr);
+        QVERIFY2(enabled, "a lost packet must ask the sender for a keyframe instead of waiting for the next GOP");
     }
 
     GstElement* parser = findChildByFactoryName(bin, "h265parse");

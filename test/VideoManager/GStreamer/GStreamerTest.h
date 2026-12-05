@@ -92,6 +92,7 @@ private slots:
     void _testSourceFactoryWhepLatency();
     void _testSourceFactoryWhepRequestsRetransmission();
     void _testSourceFactoryAdaptJitterLatency();
+    void _testSourceFactoryKeyframeGate();
     void _testSourceFactoryRejectsBadUri();
     void _testSourceFactoryTcpMpegTs();
     void _testSourceFactoryRejectsBadTcpUri();

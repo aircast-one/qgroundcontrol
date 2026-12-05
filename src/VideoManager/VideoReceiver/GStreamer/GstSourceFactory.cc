@@ -22,6 +22,7 @@ constexpr gint64 kJitterAdaptIntervalUs = G_USEC_PER_SEC;
 constexpr guint kJitterStepUpMs = 40;
 constexpr guint kJitterRtxMarginMs = 50;
 constexpr guint kJitterCapMs = 500;
+constexpr gint64 kKeyframeWaitLimitUs = 5 * G_USEC_PER_SEC;
 
 bool isH26xDepayloader(GstElement* element)
 {
@@ -38,10 +39,8 @@ void configureH26xDepayloader(GstElement* element)
     if (!isH26xDepayloader(element)) {
         return;
     }
-    for (const char* property : {"wait-for-keyframe", "request-keyframe"}) {
-        if (g_object_class_find_property(G_OBJECT_GET_CLASS(element), property)) {
-            g_object_set(element, property, TRUE, nullptr);
-        }
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(element), "request-keyframe")) {
+        g_object_set(element, "request-keyframe", TRUE, nullptr);
     }
 }
 
@@ -106,8 +105,21 @@ gboolean filterParserCaps([[maybe_unused]] GstElement* bin, [[maybe_unused]] Gst
 }
 #endif
 
+GstPadProbeReturn dropUntilKeyframe([[maybe_unused]] GstPad* pad, GstPadProbeInfo* info, gpointer data)
+{
+    const GstBuffer* buffer = GST_PAD_PROBE_INFO_BUFFER(info);
+    const bool drop = GStreamer::SourceFactory::keyframeGateDrops(
+        *static_cast<GStreamer::SourceFactory::KeyframeGate*>(data),
+        static_cast<GstBufferFlags>(GST_BUFFER_FLAGS(buffer)), g_get_monotonic_time());
+    return drop ? GST_PAD_PROBE_DROP : GST_PAD_PROBE_OK;
+}
+
 void wrapWithGhostPad(GstElement* element, GstPad* pad, [[maybe_unused]] gpointer data)
 {
+    (void) gst_pad_add_probe(pad, GST_PAD_PROBE_TYPE_BUFFER, dropUntilKeyframe,
+                             new GStreamer::SourceFactory::KeyframeGate{},
+                             [](gpointer gate) { delete static_cast<GStreamer::SourceFactory::KeyframeGate*>(gate); });
+
     gchar* name = gst_pad_get_name(pad);
     if (!name) {
         qCCritical(GstSourceFactoryLog) << "gst_pad_get_name() failed";
@@ -797,6 +809,22 @@ guint adaptJitterLatencyMs(guint currentMs, guint floorMs, bool degraded, guint 
     }
     const guint rtxTarget = (rttMs > 0) ? (rttMs + kJitterRtxMarginMs) : 0;
     return std::min(kJitterCapMs, std::max({currentMs + kJitterStepUpMs, rtxTarget, floorMs}));
+}
+
+bool keyframeGateDrops(KeyframeGate& gate, GstBufferFlags flags, gint64 nowUs)
+{
+    if ((flags & GST_BUFFER_FLAG_DISCONT) && !gate.waiting) {
+        gate.waiting = true;
+        gate.waitingSinceUs = nowUs;
+    }
+    if (!gate.waiting) {
+        return false;
+    }
+    if (!(flags & GST_BUFFER_FLAG_DELTA_UNIT) || (nowUs - gate.waitingSinceUs) >= kKeyframeWaitLimitUs) {
+        gate.waiting = false;
+        return false;
+    }
+    return true;
 }
 
 }  // namespace GStreamer::SourceFactory
