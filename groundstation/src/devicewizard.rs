@@ -3204,7 +3204,8 @@ mod tests {
             transport: "auto".into(),
             ..Setup::default()
         };
-        let status = "GET /api/v1/setup/camera?source=rtsp%3A%2F%2F192.168.8.10%3A554%2Fstream1&name=cam2";
+        let status =
+            "GET /api/v1/setup/camera?source=rtsp%3A%2F%2F192.168.8.10%3A554%2Fstream1&name=cam2";
         let device = scripted(vec![
             ("POST /api/v1/setup/camera", answered(json!({}))),
             (

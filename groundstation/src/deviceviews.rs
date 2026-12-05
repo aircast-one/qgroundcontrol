@@ -978,7 +978,10 @@ mod tests {
         assert!(asked.recv().unwrap().starts_with("GET /api/v1/tls "));
         assert_eq!(lock().origin(), origin);
         assert_eq!(
-            run(CALL, r#"["PUT","/api/v1/cameras/front/recording",{"on":true}]"#)["ok"],
+            run(
+                CALL,
+                r#"["PUT","/api/v1/cameras/front/recording",{"on":true}]"#
+            )["ok"],
             true
         );
         assert_eq!(
@@ -990,7 +993,12 @@ mod tests {
             (refused["reason"].as_str(), refused["field"].as_str()),
             (Some("Name it first"), Some("name"))
         );
-        assert!(asked.recv().unwrap().starts_with("POST /api/v1/setup/camera "));
+        assert!(
+            asked
+                .recv()
+                .unwrap()
+                .starts_with("POST /api/v1/setup/camera ")
+        );
         assert_eq!(
             run(READ, r#"["/api/v1/network/wifi/networks"]"#)["result"]["networks"][0]["ssid"],
             "Field"

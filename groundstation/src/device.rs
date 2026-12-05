@@ -91,7 +91,10 @@ pub fn proxy() -> Option<String> {
 }
 
 pub fn firmware() -> Option<String> {
-    base()?.join("/api/v1/vehicle/firmware").ok().map(Into::into)
+    base()?
+        .join("/api/v1/vehicle/firmware")
+        .ok()
+        .map(Into::into)
 }
 
 pub fn pair_command(args: &str) -> serde_json::Value {
