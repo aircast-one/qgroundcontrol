@@ -7,7 +7,6 @@ pub const STREAM_CONFIG: &str = "/api/v1/settings/media";
 pub const TELEMETRY_CONFIG: &str = "/api/v1/settings/telemetry";
 pub const WATCH_VIA: &str = "/api/v1/watch/via";
 const VIDEO_SOURCE_WEBRTC: &str = "WebRTC (WHEP) Video Stream";
-const VIDEO_SOURCE_RTSP: &str = "RTSP Video Stream";
 const CLOUDFLARE: &str = "cloudflare";
 
 pub fn bare_host(host: &str) -> &str {
@@ -42,8 +41,8 @@ pub fn device_cameras(host: &str, config: &Value, via: &Value) -> Vec<Camera> {
                 ),
                 false => Camera::new(
                     &name,
-                    VIDEO_SOURCE_RTSP,
-                    &format!("rtsp://{bare}:8554/{cam}"),
+                    VIDEO_SOURCE_WEBRTC,
+                    &format!("http://{bare}:8889/{cam}/whep"),
                 ),
             }
         })
@@ -136,16 +135,16 @@ mod tests {
             vec![
                 Camera::new(
                     "front (10.0.0.5)",
-                    VIDEO_SOURCE_RTSP,
-                    "rtsp://10.0.0.5:8554/front"
+                    VIDEO_SOURCE_WEBRTC,
+                    "http://10.0.0.5:8889/front/whep"
                 ),
                 Camera::new(
                     "rear (10.0.0.5)",
-                    VIDEO_SOURCE_RTSP,
-                    "rtsp://10.0.0.5:8554/rear"
+                    VIDEO_SOURCE_WEBRTC,
+                    "http://10.0.0.5:8889/rear/whep"
                 )
             ],
-            "no camera is second class: each one is reached the same way"
+            "each camera is watched over the device's WebRTC stream, which re-sends lost packets"
         );
         let cloud = device_cameras("10.0.0.5:8080", &config, &json!({ "front": "cloudflare" }));
         assert_eq!(
@@ -157,7 +156,7 @@ mod tests {
             ),
             "the cloudflare path goes through the device's own port"
         );
-        assert_eq!(cloud[1].source, VIDEO_SOURCE_RTSP);
+        assert_eq!(cloud[1].url, "http://10.0.0.5:8889/rear/whep");
         assert!(
             device_cameras("h", &json!({ "paths": {} }), &json!({})).is_empty(),
             "no camera, nothing added"
