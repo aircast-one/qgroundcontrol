@@ -317,6 +317,7 @@ pub struct Settings {
     pub active_source: i64,
     pub multi_view: bool,
     pub pip_shown: bool,
+    pub backup: bool,
     pub stream_enabled: bool,
     pub low_latency: bool,
     pub save_path_set: bool,
@@ -420,7 +421,7 @@ impl Settings {
     }
 
     pub fn pip_camera(&self) -> Option<usize> {
-        (self.multi_view && self.pip_shown)
+        ((self.multi_view || self.backup) && self.pip_shown)
             .then(|| self.pip_choice())
             .flatten()
     }
@@ -856,7 +857,10 @@ impl VideoState {
                     .into_iter()
                     .chain(std::iter::once(Out::RestartAfter {
                         receiver: receiver.to_string(),
-                        delay_ms: reconnect_delay_ms(attempt),
+                        delay_ms: match self.settings.backup {
+                            true => RESTART_DELAY_MS,
+                            false => reconnect_delay_ms(attempt),
+                        },
                     }))
                     .collect()
             }
@@ -1184,6 +1188,7 @@ mod tests {
             active_source: 0,
             multi_view: false,
             pip_shown: true,
+            backup: false,
             stream_enabled: true,
             low_latency: false,
             save_path_set: true,
@@ -1823,6 +1828,29 @@ mod tests {
     }
 
     #[test]
+    fn a_backup_camera_plays_out_of_sight_without_the_split_view() {
+        let ready = Settings {
+            backup: true,
+            ..settings()
+        };
+        assert_eq!(ready.camera_index_for_receiver(PIP_RECEIVER), Some(1));
+        assert_eq!(
+            settings().camera_index_for_receiver(PIP_RECEIVER),
+            None,
+            "with neither the split view nor the backup asked for, the second camera stays off"
+        );
+        assert_eq!(
+            Settings {
+                pip_shown: false,
+                ..ready
+            }
+            .camera_index_for_receiver(PIP_RECEIVER),
+            None,
+            "a head that plays no backup keeps the second camera off"
+        );
+    }
+
+    #[test]
     fn the_picture_in_picture_plays_only_while_a_head_shows_it() {
         let shown = Settings {
             multi_view: true,
@@ -2232,6 +2260,26 @@ mod tests {
             }),
             "VideoManager restarts after any stop that is not a bad URL; only a failed one backs off"
         );
+    }
+
+    #[test]
+    fn with_a_backup_on_screen_the_lost_camera_is_retried_every_second_so_it_is_found_when_it_returns()
+     {
+        let mut state = wired();
+        state.settings.backup = true;
+        let delays: Vec<Vec<u64>> = (0..4)
+            .map(|_| {
+                state
+                    .on_stop_complete(MAIN_RECEIVER, Outcome::Failed)
+                    .into_iter()
+                    .filter_map(|out| match out {
+                        Out::RestartAfter { delay_ms, .. } => Some(delay_ms),
+                        _ => None,
+                    })
+                    .collect()
+            })
+            .collect();
+        assert_eq!(delays, vec![vec![RESTART_DELAY_MS]; 4]);
     }
 
     #[test]

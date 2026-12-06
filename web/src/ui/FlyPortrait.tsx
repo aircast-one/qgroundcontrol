@@ -66,7 +66,7 @@ import {
   videoGestures,
   videoSwipe,
 } from '@/ui/VideoGestures';
-import { FlyNoVideoMessage } from '@/ui/VideoSurface';
+import { FlyNoVideoMessage, useBackupShown } from '@/ui/VideoSurface';
 import { VIDEO_VIEW, type VideoReading, videoReading } from '@/ui/VideoView';
 import { VirtualJoystick, useShownStickPad } from '@/ui/VirtualJoystick';
 
@@ -112,6 +112,7 @@ const ANIMATED_PADDING = 'transition-[padding] duration-300 motion-reduce:transi
 export const FlyPortrait = ({ view, onView, status, video, map, keyRow, rail, overlays, actions, fullScreen, onFullScreen, onExitFullScreen }: FlyPortraitProps) => {
   const videoJson = useQgcPath(VIDEO_VIEW);
   const reading = useMemo(() => videoReading(videoJson), [videoJson]);
+  const backupOnScreen = useBackupShown();
   const armed = useArmed();
   const hasVideo = portraitShowsCamera(reading);
   const split = portraitSplit(view, hasVideo);
@@ -262,7 +263,7 @@ export const FlyPortrait = ({ view, onView, status, video, map, keyRow, rail, ov
                     </div>
                   </LocalFlyOsd.Provider>
                   <div className="relative min-h-0 w-full flex-1">
-                    {reading?.decoding !== true ? (
+                    {reading?.decoding !== true && !backupOnScreen ? (
                       <div className={`absolute inset-0 ${osdShadow()}`}>
                         <FlyNoVideoMessage />
                       </div>

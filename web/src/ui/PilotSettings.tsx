@@ -492,6 +492,7 @@ const PILOT_LABELS: ReadonlyMap<string, string> = new Map([
   ['streamEnabled', 'Show video'],
   ['videoFit', 'Video fit'],
   ['gridLines', 'Grid lines'],
+  ['backupVideo', 'Keep a backup camera ready'],
   ['recordingFormat', 'Recording format'],
   ['maxVideoSize', 'Storage limit'],
   ['rtspTimeout', 'Connection timeout'],

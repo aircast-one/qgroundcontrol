@@ -881,6 +881,7 @@ const QML_LABELS: &[(&str, &str, &str)] = &[
         "Stop recording when disarmed",
     ),
     ("videoSettings", "lowLatencyMode", "Low latency mode"),
+    ("videoSettings", "backupVideo", "Keep a backup camera ready"),
     (
         "videoSettings",
         "forceVideoDecoder",
@@ -1373,7 +1374,10 @@ const SUBSECTIONS: &[(&str, &[(&str, &[&str])])] = &[
     (
         "videoSettings",
         &[
-            ("Display", &["videoFit", "gridLines", "showRecControl"]),
+            (
+                "Display",
+                &["videoFit", "gridLines", "showRecControl", "backupVideo"],
+            ),
             (
                 "Local Video Storage",
                 &[
@@ -1644,9 +1648,12 @@ const STREAM_ONLY: [&str; 4] = [
     "aspectRatio",
 ];
 
+const PLAYS_A_BACKUP: bool = cfg!(not(any(target_os = "android", target_os = "ios")));
+
 pub fn video_row_shown(name: &str, stream_source: bool) -> bool {
     match name {
         "forceVideoDecoder" => stream_source,
+        "backupVideo" => stream_source && PLAYS_A_BACKUP,
         _ if STREAM_ONLY.contains(&name) => stream_source,
         _ => true,
     }
@@ -2616,6 +2623,10 @@ mod tests {
         );
         assert!(!video_row_shown("forceVideoDecoder", false));
         assert!(video_row_shown("videoFit", false));
+        assert!(
+            video_row_shown("backupVideo", true) && !video_row_shown("backupVideo", false),
+            "a backup camera is offered on a desktop once the camera is a stream"
+        );
     }
 
     #[test]

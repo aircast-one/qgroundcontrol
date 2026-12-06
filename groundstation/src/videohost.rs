@@ -103,6 +103,7 @@ pub fn settings_from(
         active_source: number(crate::cameras::ACTIVE_FACT, 0),
         multi_view: flag("multiViewEnabled", false),
         pip_shown: false,
+        backup: flag("backupVideo", false),
         stream_enabled: flag("streamEnabled", true),
         low_latency: flag("lowLatencyMode", false),
         save_path_set: false,

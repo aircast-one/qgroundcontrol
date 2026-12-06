@@ -1,12 +1,14 @@
-import { type HTMLAttributes, type PointerEvent, type RefObject, useContext, useEffect, useMemo, useRef } from 'react';
+import { type HTMLAttributes, type PointerEvent, type RefObject, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppCommands, VideoCommands } from '@/bridge/BridgeCommands';
 import { Qgc } from '@/bridge/Qgc';
 import { settingControl, useQgcBool, useQgcPath, useQgcValue } from '@/bridge/QgcState';
+import { BACKUP_POLL_MS, backupVideoStep, startingBackupVideo } from '@/core/backupVideo';
 import { type NativePlayer, VIDEO_LOG, playNative, playsNatively } from '@/core/nativeVideo';
 import { pictureStream, recordStream } from '@/core/recorder';
 import { playHls } from '@/core/hls';
 import { type PlaybackReport, playWhep } from '@/core/whep';
 import { useUpdatedRef } from '@/kotlin/Compose';
+import { mutableStateOf, useValue } from '@/kotlin/State';
 import { createDocument } from '@/kotlin/Platform';
 import { same } from '@/kotlin/Std';
 import { Surface, Text, TextButton } from '@/m3';
@@ -17,7 +19,7 @@ import { AircastSpace, Color, aircast, withAlpha } from '@/theme/Colors';
 import { type AppNavigationState, LocalAppNavigation } from '@/ui/AppNavigation';
 import { CAMERA_VIEW, cameraReading } from '@/ui/CameraControl';
 import { type CameraEntry, CameraStatus } from '@/ui/Cameras';
-import { CameraStatusDot, showCamera, useShownSecondCamera } from '@/ui/CameraSwitch';
+import { CameraStatusDot, showCamera, useCamerasReading, useShownSecondCamera } from '@/ui/CameraSwitch';
 import { DetectionOverlay } from '@/ui/DetectionOverlay';
 import { type DeviceStatus, useDeviceStatus } from '@/ui/DeviceStatus';
 import { type FlyScreenState, LocalFlyScreenState } from '@/ui/FlyScreenState';
@@ -286,6 +288,7 @@ export const VideoSurface = ({
         onDoubleTap={onDoubleTap}
         onGround={expanded ? onGround : null}
         groundSpot={groundSpot}
+        backupAllowed={second === null}
       />
       {second !== null ? <SecondPane camera={second} className="h-full min-w-0 flex-1" /> : null}
     </div>
@@ -331,6 +334,7 @@ const MainPane = ({
   onDoubleTap,
   onGround,
   groundSpot,
+  backupAllowed,
 }: {
   video: VideoReading | null;
   synthetic: boolean;
@@ -341,6 +345,7 @@ const MainPane = ({
   onDoubleTap: () => void;
   onGround: ((press: PicturePress) => void) | null;
   groundSpot: PictureSpot | null;
+  backupAllowed: boolean;
 }) => {
   const cameraJson = useQgcPath(CAMERA_VIEW);
   const zoomable = useMemo(() => cameraReading(cameraJson)?.hasZoom === true, [cameraJson]);
@@ -348,7 +353,8 @@ const MainPane = ({
   const fitMode = useQgcValue(settingControl('settings.videoSettings.videoFit'));
   const aspectSetting = useQgcValue(settingControl('settings.videoSettings.aspectRatio'));
   const aspect = videoAspect(video?.sourceSize ?? null, numberOf(aspectSetting));
-  const decoding = video?.decoding === true;
+  const backup = useBackupVideo(backupAllowed);
+  const decoding = video?.decoding === true || backup.standingIn;
   const { ref, size, node } = useElementSize();
   const pinch = usePinchZoom(expanded && zoomable, node);
   const taps = usePointerGestures(expanded && decoding ? { onDoubleTap } : null);
@@ -364,7 +370,10 @@ const MainPane = ({
   return (
     <div ref={ref} {...press} className={`relative flex items-center justify-center overflow-hidden ${expanded ? 'touch-none' : ''} ${className}`}>
       <div {...hold} className="relative flex-none" style={{ width: contentWidth, height: contentHeight }}>
-        <VideoChannelSurface channel={MAIN_VIDEO_CHANNEL} className="absolute inset-0 size-full" />
+        <div className="absolute inset-0 isolate">
+          {backup.camera !== null ? <VideoChannelSurface channel={PIP_VIDEO_CHANNEL} className={`absolute inset-0 size-full ${backup.standingIn ? 'z-10' : ''}`} onFrames={backup.backupFrames} /> : null}
+          <VideoChannelSurface channel={MAIN_VIDEO_CHANNEL} className="absolute inset-0 size-full" onFrames={backup.camera === null ? null : backup.mainFrames} />
+        </div>
         {decoding ? (
           <>
             {showGrid && !fullScreen ? <VideoGrid className="absolute inset-0 size-full" /> : null}
@@ -379,6 +388,7 @@ const MainPane = ({
           </>
         ) : null}
         {expanded ? <BufferedVideoNote channel={MAIN_VIDEO_CHANNEL} playing={decoding} text={BUFFERED_VIDEO_NOTE} /> : null}
+        {backup.standingIn && backup.camera !== null ? <BackupVideoNote camera={backup.camera} /> : null}
       </div>
       {!decoding && synthetic && !expanded ? (
         <SyntheticThumb className="absolute inset-0" />
@@ -392,6 +402,60 @@ const MainPane = ({
     </div>
   );
 };
+
+export const backupVideoNote = (title: string): string => `Main video lost. Showing ${title}.`;
+
+const BackupVideoNote = ({ camera }: { camera: CameraEntry }) => (
+  <div role="status" className="pointer-events-none absolute inset-x-0 bottom-2 flex justify-center px-3">
+    <div className="rounded-shape-sm px-3 py-1" style={{ background: OSD_SCRIM }}>
+      <Text typography="labelMedium" color={Color.White}>
+        {backupVideoNote(camera.title)}
+      </Text>
+    </div>
+  </div>
+);
+
+export const BACKUP_VIDEO_SETTING = 'settings.videoSettings.backupVideo';
+
+type BackupVideoUse = { camera: CameraEntry | null; standingIn: boolean; mainFrames: (frames: number) => void; backupFrames: (frames: number) => void };
+
+const useBackupVideo = (allowed: boolean): BackupVideoUse => {
+  const wanted = useQgcBool(settingControl(BACKUP_VIDEO_SETTING));
+  const cameras = useCamerasReading();
+  const slot = allowed && wanted ? (cameras?.pip.slot ?? null) : null;
+  const camera = slot === null ? null : (cameras?.cameras.find((it) => it.slot === slot) ?? null);
+  const playing = camera !== null;
+  const counted = useRef({ main: 0, backup: 0 });
+  const [standingIn, setStandingIn] = useState(false);
+  const feeds = useMemo(
+    () => ({
+      mainFrames: (frames: number) => void Object.assign(counted.current, { main: frames }),
+      backupFrames: (frames: number) => void Object.assign(counted.current, { backup: frames }),
+    }),
+    [],
+  );
+  useEffect(() => {
+    if (!playing) return undefined;
+    const held = { state: startingBackupVideo };
+    const timer = setInterval(() => {
+      const next = backupVideoStep(held.state, counted.current.main, counted.current.backup, performance.now());
+      if (next.standingIn !== held.state.standingIn) void AppCommands.recordLog(VIDEO_LOG, `event=${next.standingIn ? 'backup_shown' : 'main_shown'} main_frames=${next.main.frames} backup_frames=${next.backup.frames}`).catch(() => false);
+      held.state = next;
+      setStandingIn(next.standingIn);
+      backupShown.value = next.standingIn;
+    }, BACKUP_POLL_MS);
+    return () => {
+      clearInterval(timer);
+      setStandingIn(false);
+      backupShown.value = false;
+    };
+  }, [playing]);
+  return { camera, standingIn: playing && standingIn, ...feeds };
+};
+
+const backupShown = mutableStateOf(false);
+
+export const useBackupShown = (): boolean => useValue(backupShown);
 
 const SecondPane = ({ camera, className }: { camera: CameraEntry; className: string }) => {
   const page = useSyntheticPage();
@@ -461,7 +525,7 @@ export const BufferedVideoNote = ({ channel, playing, text }: { channel: number;
   );
 };
 
-export const VideoChannelSurface = ({ channel, className }: { channel: number; className?: string }) => {
+export const VideoChannelSurface = ({ channel, className, onFrames = null }: { channel: number; className?: string; onFrames?: ((frames: number) => void) | null }) => {
   const view = useQgcPath(VIDEO_VIEW);
   const endpoint = whepEndpoint(view, channel);
   const buffered = hlsEndpoint(view, channel);
@@ -499,6 +563,11 @@ export const VideoChannelSurface = ({ channel, className }: { channel: number; c
       mainVideoStats.remove(surface);
     };
   }, [endpoint, buffered, native, channel, whepRestart]);
+  useEffect(() => {
+    if (onFrames === null) return undefined;
+    const timer = setInterval(() => onFrames(player.current?.frames() ?? video.current?.getVideoPlaybackQuality().totalVideoFrames ?? 0), BACKUP_POLL_MS);
+    return () => clearInterval(timer);
+  }, [onFrames]);
   useEffect(() => {
     const nativePlayer = player.current;
     if (nativePlayer === null || restarts === restartsSeen.current) return undefined;

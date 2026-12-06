@@ -344,6 +344,7 @@ pub const ORDER: &[(&str, &[&str])] = &[
             "aspectRatio",
             "videoFit",
             "gridLines",
+            "backupVideo",
             "showRecControl",
             "recordingFormat",
             "maxVideoSize",

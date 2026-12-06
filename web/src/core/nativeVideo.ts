@@ -11,7 +11,7 @@ export type NativeMessage =
 
 export type RecordOutcome = 'recording' | 'stopped' | 'superseded';
 
-export type NativePlayer = { stop: () => void; restart: () => Promise<void>; record: (file: string | null) => Promise<RecordOutcome> };
+export type NativePlayer = { stop: () => void; frames: () => number; restart: () => Promise<void>; record: (file: string | null) => Promise<RecordOutcome> };
 
 export type Playback = { config: VideoDecoderConfig | null; keyed: boolean; error: string };
 
@@ -233,6 +233,7 @@ export const playNative = (canvas: HTMLCanvasElement, uri: string, report: (read
   };
   const logTimer = setInterval(() => logStats('playback_stats'), LOG_MS);
   return {
+    frames: () => session.frames,
     stop: () => {
       session.closed = true;
       clearInterval(timer);

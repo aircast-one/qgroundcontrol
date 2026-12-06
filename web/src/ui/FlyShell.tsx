@@ -71,7 +71,7 @@ import {
   videoGestures,
   videoSwipe,
 } from '@/ui/VideoGestures';
-import { FlyNoVideoMessage, NO_VIDEO_PILL_HEIGHT, NO_VIDEO_PILL_WIDTH, PANE_DIVIDER, centredRegion, looksForAircraft, messageRegion } from '@/ui/VideoSurface';
+import { FlyNoVideoMessage, useBackupShown, NO_VIDEO_PILL_HEIGHT, NO_VIDEO_PILL_WIDTH, PANE_DIVIDER, centredRegion, looksForAircraft, messageRegion } from '@/ui/VideoSurface';
 import { VIDEO_VIEW, videoReading } from '@/ui/VideoView';
 import { useDesktopLayout } from '@/ui/DesktopLayout';
 import { VirtualJoystick, useShownStickPad } from '@/ui/VirtualJoystick';
@@ -494,7 +494,8 @@ export const FlyScreen = ({ view, onView, status, video, map, keyRow, cameraSwit
     };
     return videoGestures(handlers);
   }, []);
-  const videoMessage = videoShown && !videoIsPip && videoReading(videoJson)?.decoding !== true;
+  const backupOnScreen = useBackupShown();
+  const videoMessage = videoShown && !videoIsPip && videoReading(videoJson)?.decoding !== true && !backupOnScreen;
   const guideMessage = !hasVehicle && (view === FlyView.Map || (videoMessage && looksForAircraft(hasVehicle, videoReading(videoJson), syntheticChosen)));
   const showMap = () => onView(FlyView.Map);
   const showVideo = () => onView(FlyView.Video);
