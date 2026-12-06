@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HIDDEN_GRACE_MS, whileShown } from './whep';
+import { HIDDEN_GRACE_MS, whepHeaders, whileShown } from './whep';
 
 const page = { state: 'visible' as DocumentVisibilityState };
 
@@ -81,4 +81,10 @@ describe('whileShown', () => {
     show('visible');
     expect(counts.started).toBe(1);
   });
+});
+
+it('a cloud camera is asked for with its viewer token and any other camera without one', () => {
+  expect(whepHeaders('abc')).toEqual({ Authorization: 'Bearer abc' });
+  expect(whepHeaders(null)).toEqual({});
+  expect(whepHeaders('')).toEqual({});
 });

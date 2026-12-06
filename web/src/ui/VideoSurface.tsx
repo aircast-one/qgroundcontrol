@@ -38,7 +38,7 @@ import { TrackingBoxOverlay } from '@/ui/TrackingBoxOverlay';
 import { VideoArOverlay } from '@/ui/VideoAr';
 import { usePointerGestures } from '@/ui/VideoGestures';
 import { VideoStatsPill } from '@/ui/VideoStatsPill';
-import { BUFFERED_RECORDING_REFUSED, BUFFERED_VIDEO_NOTE, BUFFERED_VIDEO_SHORT, TRY_LOW_LATENCY, VIDEO_VIEW, type SourceSize, type VideoReading, hlsEndpoint, nativeRecordingFile, streamUri, videoReading, whepEndpoint, whepRestarts } from '@/ui/VideoView';
+import { BUFFERED_RECORDING_REFUSED, BUFFERED_VIDEO_NOTE, BUFFERED_VIDEO_SHORT, TRY_LOW_LATENCY, VIDEO_VIEW, type SourceSize, type VideoReading, hlsEndpoint, nativeRecordingFile, streamUri, videoReading, whepEndpoint, whepRestarts, whepToken } from '@/ui/VideoView';
 
 export const CAMERA_STEP_ZOOM = 'vehicle.cameraManager.currentCameraInstance.stepZoom';
 
@@ -533,6 +533,9 @@ export const VideoChannelSurface = ({ channel, className, onFrames = null }: { c
   const native = stream !== null && playsNatively(stream) ? stream : null;
   const restarts = whepRestarts(view, channel);
   const whepRestart = native === null ? restarts : null;
+  const token = whepToken(view, channel);
+  const heldToken = useUpdatedRef(token);
+  const tokenAwaited = token === '';
   const recordingFile = channel === MAIN_VIDEO_CHANNEL ? nativeRecordingFile(view) : null;
   const video = useRef<HTMLVideoElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -556,13 +559,13 @@ export const VideoChannelSurface = ({ channel, className, onFrames = null }: { c
     const nativePlayer = native !== null && painted !== null ? playNative(painted, native, report, (reason) => void VideoCommands.reportRecordingFailed(reason)) : null;
     player.current = nativePlayer;
     restartsSeen.current = restarts;
-    const stop = nativePlayer?.stop ?? (element === null ? null : buffered !== null ? playHls(element, buffered, report) : endpoint !== null ? playWhep(element, endpoint, report) : null);
+    const stop = nativePlayer?.stop ?? (element === null ? null : buffered !== null ? playHls(element, buffered, report) : endpoint !== null && !tokenAwaited ? playWhep(element, endpoint, report, () => heldToken.current) : null);
     return () => {
       stop?.();
       player.current = null;
       mainVideoStats.remove(surface);
     };
-  }, [endpoint, buffered, native, channel, whepRestart]);
+  }, [endpoint, buffered, native, channel, whepRestart, tokenAwaited]);
   useEffect(() => {
     if (onFrames === null) return undefined;
     const timer = setInterval(() => onFrames(player.current?.frames() ?? video.current?.getVideoPlaybackQuality().totalVideoFrames ?? 0), BACKUP_POLL_MS);

@@ -264,6 +264,7 @@ pub fn video_view(backend: &dyn Backend, _args: &[String]) -> Value {
         "hlsEndpoints": crate::videohost::hls_endpoints(),
         "streamUris": crate::videohost::stream_uris(),
         "whepRestarts": crate::videohost::whep_restarts(),
+        "whepTokens": crate::videohost::whep_tokens(),
         "deviceCamera": crate::videohost::device_camera(),
         "nativeRecording": crate::videohost::native_recording(),
         "recordRefusal": fight_mode(backend).then_some(crate::hub::NOTHING_RECORDED),

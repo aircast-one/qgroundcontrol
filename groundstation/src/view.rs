@@ -1599,6 +1599,7 @@ mod deps_cover_reads {
         ("commandtree", include_str!("commandtree.rs")),
         ("account", include_str!("account.rs")),
         ("cloudlink", include_str!("cloudlink.rs")),
+        ("cloudvideo", include_str!("cloudvideo.rs")),
         ("components", include_str!("components.rs")),
         ("flowimage", include_str!("flowimage.rs")),
         ("maptypes", include_str!("maptypes.rs")),

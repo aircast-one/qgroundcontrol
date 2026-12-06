@@ -777,6 +777,7 @@ fn object(host: &Host) -> Value {
         "hlsEndpoints": (0..VIDEO_CHANNELS).map(|channel| hls_for(host, channel)).collect::<Vec<_>>(),
         "streamUris": (0..VIDEO_CHANNELS).map(|channel| stream_for(host, channel)).collect::<Vec<_>>(),
         "whepRestarts": host.channels.iter().map(|channel| channel.restarts).collect::<Vec<_>>(),
+        "whepTokens": (0..VIDEO_CHANNELS).map(|channel| whep_for(host, channel).and_then(|endpoint| crate::cloudvideo::token_for(&endpoint))).collect::<Vec<_>>(),
         "deviceCamera": crate::videostate::device_camera(&uri),
         "nativeRecording": host.recording_file,
         "nativeRecordingFormat": recording_format(),
@@ -908,6 +909,12 @@ pub fn hls_endpoints() -> Value {
 
 pub fn stream_uris() -> Value {
     get("video.streamUris")
+        .and_then(|value| value.get("value").cloned())
+        .unwrap_or(Value::Null)
+}
+
+pub fn whep_tokens() -> Value {
+    get("video.whepTokens")
         .and_then(|value| value.get("value").cloned())
         .unwrap_or(Value::Null)
 }

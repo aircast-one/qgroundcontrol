@@ -23,10 +23,12 @@ const iceGathered = (peer: RTCPeerConnection): Promise<void> =>
     setTimeout(done, ICE_GATHER_MS);
   });
 
-const negotiate = async (peer: RTCPeerConnection, endpoint: string): Promise<string | null> => {
+export const whepHeaders = (token: string | null): Record<string, string> => (token === null || token === '' ? {} : { Authorization: `Bearer ${token}` });
+
+const negotiate = async (peer: RTCPeerConnection, endpoint: string, token: string | null): Promise<string | null> => {
   await peer.setLocalDescription(await peer.createOffer());
   await iceGathered(peer);
-  const answer = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/sdp' }, body: peer.localDescription?.sdp ?? '' });
+  const answer = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/sdp', ...whepHeaders(token) }, body: peer.localDescription?.sdp ?? '' });
   const sdp = await answer.text();
   if (!answer.ok) throw new Error(`Unexpected response: ${answer.status} - ${sdp.trim()}`);
   await peer.setRemoteDescription({ type: 'answer', sdp });
@@ -54,14 +56,14 @@ export const whepStats = (inbound: InboundVideo, oldest: WhepCounters | null): W
 const inboundVideo = (report: RTCStatsReport): InboundVideo | null =>
   ([...report.values()] as (InboundVideo & { type: string; kind?: string })[]).find((stat) => stat.type === 'inbound-rtp' && stat.kind === 'video') ?? null;
 
-const connectWhep = (video: HTMLVideoElement, endpoint: string, report: (reading: PlaybackReport) => void): (() => void) => {
+const connectWhep = (video: HTMLVideoElement, endpoint: string, report: (reading: PlaybackReport) => void, token: () => string | null): (() => void) => {
   const peer = new RTCPeerConnection();
   const session = { resource: null as string | null, error: '', first: true, stats: null as WhepStats | null, history: [] as readonly WhepCounters[] };
   peer.addTransceiver('video', { direction: 'recvonly' });
   peer.ontrack = ({ streams, track }) => {
     video.srcObject = streams[0] ?? new MediaStream([track]);
   };
-  negotiate(peer, endpoint).then(
+  negotiate(peer, endpoint, token()).then(
     (resource) => {
       session.resource = resource;
     },
@@ -83,7 +85,7 @@ const connectWhep = (video: HTMLVideoElement, endpoint: string, report: (reading
     clearInterval(timer);
     peer.close();
     video.srcObject = null;
-    if (session.resource !== null) void fetch(session.resource, { method: 'DELETE' }).catch(() => undefined);
+    if (session.resource !== null) void fetch(session.resource, { method: 'DELETE', headers: whepHeaders(token()) }).catch(() => undefined);
   };
 };
 
@@ -115,9 +117,9 @@ export const whileShown = (start: () => () => void, keep: () => boolean, paused:
 
 export const watched = (video: HTMLVideoElement): boolean => document.pictureInPictureElement === video || recordingPicture(video);
 
-export const playWhep = (video: HTMLVideoElement, endpoint: string, report: (reading: PlaybackReport) => void): (() => void) =>
+export const playWhep = (video: HTMLVideoElement, endpoint: string, report: (reading: PlaybackReport) => void, token: () => string | null = () => null): (() => void) =>
   whileShown(
-    () => connectWhep(video, endpoint, report),
+    () => connectWhep(video, endpoint, report, token),
     () => watched(video),
     () => report(STOPPED),
   );

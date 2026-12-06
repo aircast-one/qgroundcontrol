@@ -50,6 +50,7 @@ pub mod cardwrite;
 pub mod changedriven;
 pub mod closechecks;
 pub mod cloudlink;
+pub mod cloudvideo;
 pub mod cmdinfo;
 pub mod commandtree;
 pub mod compinfo;

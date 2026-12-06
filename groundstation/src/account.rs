@@ -85,6 +85,13 @@ fn token_key() -> Option<String> {
     crate::cloudlink::token_key(&api_base())
 }
 
+pub fn session() -> Option<(String, String)> {
+    let token = token_key()
+        .and_then(|key| crate::settingsstore::stored_text(&key))
+        .filter(|token| !token.is_empty())?;
+    Some((api_base(), token))
+}
+
 fn signed_in() -> bool {
     token_key()
         .and_then(|key| crate::settingsstore::stored_text(&key))
