@@ -69,7 +69,6 @@ Section "Install" SecMain
     StrCmp $R0 "" doInstall checkUninstaller
 
 checkUninstaller:
-    ; Remove quotes from uninstaller path to check if file exists
     StrCpy $R1 $R0 "" 1  ; Skip first quote
     StrLen $R2 $R1
     IntOp $R2 $R2 - 1    ; Remove last quote
@@ -83,6 +82,7 @@ cleanupOrphanedRegistry:
     SetRegView 64
     DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
     DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\${EXENAME}.exe"
+    DeleteRegKey HKLM "SOFTWARE\Classes\aircast-qgc"
     Goto doInstall
 
 doUninstall:
@@ -100,10 +100,8 @@ doUninstall:
 doInstall:
     SetRegView 64
     SetOutPath $INSTDIR
-    ; Install payload
     File /r /x ${EXENAME}.pdb /x ${EXENAME}.lib /x ${EXENAME}.exp ${DESTDIR}\*.*
 
-    ; Create uninstaller and ARP data
     WriteUninstaller "$INSTDIR\${EXENAME}-Uninstall.exe"
     WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayName"    "${APPNAME}"
     WriteRegStr   HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "UninstallString" "$\"$INSTDIR\${EXENAME}-Uninstall.exe$\""
@@ -118,7 +116,11 @@ doInstall:
         WriteRegStr HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}" "DisplayVersion" "${APPVERSION}"
     !endif
 
-    ; WER dumps for crash triage
+    WriteRegStr HKLM "SOFTWARE\Classes\aircast-qgc" "" "URL:Aircast QGroundControl"
+    WriteRegStr HKLM "SOFTWARE\Classes\aircast-qgc" "URL Protocol" ""
+    WriteRegStr HKLM "SOFTWARE\Classes\aircast-qgc\DefaultIcon" "" "$INSTDIR\bin\${EXENAME}.exe,0"
+    WriteRegStr HKLM "SOFTWARE\Classes\aircast-qgc\shell\open\command" "" "$\"$INSTDIR\bin\${EXENAME}.exe$\" $\"%1$\""
+
     WriteRegDWORD    HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\${EXENAME}.exe" "DumpCount" 5
     WriteRegDWORD    HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\${EXENAME}.exe" "DumpType" 1
     WriteRegExpandStr HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\${EXENAME}.exe" "DumpFolder" "%LOCALAPPDATA%\QGCCrashDumps"
@@ -136,7 +138,6 @@ Section "Uninstall"
     ${GetOptions} $R0 "-LEAVE_DATA=" $R1
     !insertmacro MUI_STARTMENU_GETFOLDER Application $StartMenuFolder
 
-    ; Remove files and shortcuts
     SetShellVarContext all
     RMDir /r /REBOOTOK "$INSTDIR"
     RMDir /r /REBOOTOK "$SMPROGRAMS\$StartMenuFolder\"
@@ -146,9 +147,9 @@ Section "Uninstall"
         RMDir /r /REBOOTOK "$APPDATA\${ORGNAME}\"
     ${EndIf}
 
-    ; Remove ARP + WER
     DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
     DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps\${EXENAME}.exe"
+    DeleteRegKey HKLM "SOFTWARE\Classes\aircast-qgc"
 SectionEnd
 
 Section "Create Start Menu Shortcuts"

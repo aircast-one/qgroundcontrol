@@ -18,26 +18,25 @@ QGC_LOGGING_CATEGORY_ON(MainLog, "Main")
 
 int main(int argc, char *argv[])
 {
-    // --- Parse command line arguments ---
     const auto args = QGCCommandLineParser::parse(argc, argv);
     if (const auto exitCode = QGCCommandLineParser::handleParseResult(args)) {
         return *exitCode;
     }
 
-    // --- Platform initialization ---
     if (const auto exitCode = Platform::initialize(argc, argv, args)) {
         return *exitCode;
     }
 
     QGCApplication app(argc, argv, args);
 
-    for (int i = 1; i < argc; i++) {
-        const QString arg = QString::fromLocal8Bit(argv[i]);
-        if (arg.startsWith(QStringLiteral("aircast-qgc://"))) {
-            app.handleDeepLink(QUrl(arg));
-            break;
-        }
+    if (const std::optional<QUrl> link = Platform::deepLinkArg(argc, argv)) {
+        app.handleDeepLink(*link);
     }
+#if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
+    if (!args.allowMultiple && !args.runningUnitTests && !args.listTests) {
+        Platform::receiveForwardedDeepLinks(&app, [&app](const QUrl& link) { app.handleDeepLink(link); });
+    }
+#endif
 
 #ifdef Q_OS_ANDROID
     const QString androidDeepLink = AndroidInterface::getLaunchDeepLink();
@@ -52,10 +51,8 @@ int main(int argc, char *argv[])
 
     app.init();
 
-    // Apply after installFilter() (called during app.init) so rules aren't overwritten.
     LogManager::applyEnvironmentLogLevel();
 
-    // --- Run application or tests ---
     const auto run = [&]() -> int {
         using QGCCommandLineParser::AppMode;
         switch (QGCCommandLineParser::determineAppMode(args)) {
@@ -80,12 +77,10 @@ int main(int argc, char *argv[])
 
     const int exitCode = run();
 
-    // --- Cleanup ---
     app.shutdown();
 
     qCInfo(MainLog) << "Exiting main";
 
-    // Destroy LogManager while Qt is still fully functional (before static destruction).
     delete LogManager::instance();
 
     return exitCode;

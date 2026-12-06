@@ -1,14 +1,18 @@
 #include "Platform.h"
-#include "qgc_version.h"
 
 #include <QtCore/QCoreApplication>
 #include <QtCore/QProcessEnvironment>
+#include <QtNetwork/QLocalServer>
+#include <QtNetwork/QLocalSocket>
 #include <QtQuick/QQuickWindow>
 #include <QtQuick/QSGRendererInterface>
-
+#include <algorithm>
 #include <cstdio>
+#include <memory>
+#include <span>
 
 #include "QGCCommandLineParser.h"
+#include "qgc_version.h"
 
 #if !defined(Q_OS_IOS) && !defined(Q_OS_ANDROID)
     #include "RunGuard.h"
@@ -24,14 +28,14 @@
 #if defined(Q_OS_MACOS)
     #include <CoreFoundation/CoreFoundation.h>
 #elif defined(Q_OS_WIN)
-    #include <qt_windows.h>
-    #include <iostream>
-    #include <iterator>  // std::size
-    #include <cwchar>    // swprintf
-    #if defined(_MSC_VER)
-        #include <crtdbg.h>
-        #include <stdlib.h>
-    #endif
+#include <cwchar>
+#include <iostream>
+#include <iterator>
+#include <qt_windows.h>
+#if defined(_MSC_VER)
+#include <crtdbg.h>
+#include <stdlib.h>
+#endif
 #endif
 
 namespace {
@@ -39,8 +43,6 @@ namespace {
 #if (defined(Q_OS_LINUX) || defined(Q_OS_FREEBSD)) && !defined(Q_OS_ANDROID)
 static void showLinuxErrorDialog(const QByteArray& msg)
 {
-    // Try to show a GUI dialog — important for AppImage users where stderr is invisible.
-    // Fork a child and attempt dialog tools in order of preference; no shell is invoked.
     const pid_t pid = fork();
     if (pid == 0) {
         const QByteArray zenityText = QByteArrayLiteral("--text=") + msg;
@@ -52,10 +54,9 @@ static void showLinuxErrorDialog(const QByteArray& msg)
         int status = 0;
         (void) waitpid(pid, &status, 0);
     }
-    // Always write to stderr as well
     fprintf(stderr, "Error: %s\n", msg.constData());
 }
-#endif // Q_OS_LINUX
+#endif
 
 #if defined(Q_OS_MACOS)
 void disableAppNapViaInfoDict()
@@ -69,7 +70,7 @@ void disableAppNapViaInfoDict()
         CFDictionarySetValue(infoDict, CFSTR("NSAppSleepDisabled"), kCFBooleanTrue);
     }
 }
-#endif // Q_OS_MACOS
+#endif
 
 #if defined(Q_OS_WIN)
 
@@ -85,11 +86,11 @@ int __cdecl WindowsCrtReportHook(int reportType, char* message, int* returnValue
         if (returnValue) {
             *returnValue = 0;
         }
-        return 1; // handled
+        return 1;
     }
-    return 0; // let CRT continue
+    return 0;
 }
-#endif // _DEBUG
+#endif
 
 void __cdecl WindowsPurecallHandler()
 {
@@ -104,7 +105,7 @@ void WindowsInvalidParameterHandler([[maybe_unused]] const wchar_t* expression,
 {
 
 }
-#endif // _MSC_VER
+#endif
 
 LPTOP_LEVEL_EXCEPTION_FILTER g_prevUef = nullptr;
 
@@ -150,9 +151,9 @@ void setWindowsErrorModes(bool quietWindowsAsserts)
     Q_UNUSED(quietWindowsAsserts);
 #endif
 }
-#endif // Q_OS_WIN
+#endif
 
-} // namespace
+}  // namespace
 
 std::optional<int> Platform::initialize(int argc, char* argv[],
                                          const QGCCommandLineParser::CommandLineParseResult& args)
@@ -166,6 +167,10 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
     const bool allowMultiple = args.allowMultiple || args.runningUnitTests || args.listTests;
     if (!checkSingleInstance(allowMultiple)) {
+        const std::optional<QUrl> link = deepLinkArg(argc, argv);
+        if (link && forwardDeepLink(*link)) {
+            return 0;
+        }
         return showMultipleInstanceError(argc, argv);
     }
 #else
@@ -175,8 +180,6 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
 
 #ifdef Q_OS_UNIX
 #ifndef Q_OS_ANDROID
-    // On Android, skip these — either env var triggers shouldLogToStderr(),
-    // which bypasses Qt's __android_log_print path to logcat.
     if (!qEnvironmentVariableIsSet("QT_ASSUME_STDERR_HAS_CONSOLE")) {
         (void) qputenv("QT_ASSUME_STDERR_HAS_CONSOLE", "1");
     }
@@ -191,8 +194,6 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
         (void) qputenv("QT_WIN_DEBUG_CONSOLE", "attach");
     }
     if (qEnvironmentVariable("QSG_RHI_BACKEND").compare(QLatin1String("d3d12"), Qt::CaseInsensitive) == 0) {
-        // Qt 6.10 does not reliably select D3D12 from QSG_RHI_BACKEND on Windows. Make the test/diagnostic override
-        // explicit before the scene graph is initialized; the default path remains Qt's D3D11 backend.
         QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D12);
     }
     setWindowsErrorModes(args.quietWindowsAsserts);
@@ -210,23 +211,17 @@ std::optional<int> Platform::initialize(int argc, char* argv[],
     }
 #endif
 
-    // --- Qt attributes ---
     if (args.useSwRast) {
-        // RHI defaults to D3D11/Metal on Win/macOS; AA_UseSoftwareOpenGL only bites once the scene graph is on GL.
         QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
         QCoreApplication::setAttribute(Qt::AA_UseSoftwareOpenGL);
     }
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID) && \
     (defined(QGC_HAS_GST_GLMEMORY_GPU_PATH) || defined(QGC_HAS_GST_DMABUF_GPU_PATH))
-    // GL is the only working desktop-Linux GStreamer zero-copy backend (GLMemory and DMABuf/EGLImage both import into a
-    // GL RHI; Vulkan import dormant); pin it unless the user set QSG_RHI_BACKEND. No QRhi::probe — needs GuiPrivate (not
-    // linked here) and GL is always present on Linux.
     else if (!qEnvironmentVariableIsSet("QSG_RHI_BACKEND")) {
         QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
     }
 #endif
 
-    // GStreamer's GL/DMABuf zero-copy paths both need QOpenGLContext::globalShareContext(), which this attribute enables.
 #if defined(QGC_HAS_GST_GLMEMORY_GPU_PATH) || defined(QGC_HAS_GST_DMABUF_GPU_PATH)
     QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 #endif
@@ -267,7 +262,6 @@ int Platform::showMultipleInstanceError([[maybe_unused]] int argc, [[maybe_unuse
         "A second instance of %1 is already running. "
         "Please close the other instance and try again.").arg(QLatin1String(QGC_APP_NAME));
 #if defined(Q_OS_MACOS)
-    // The native alert is GUI-only; also write to stderr so a CLI/headless launch sees the reason.
     fprintf(stderr, "Error: %s\n", message.toLocal8Bit().constData());
     CFStringRef cfMessage = CFStringCreateWithCString(nullptr, message.toUtf8().constData(), kCFStringEncodingUTF8);
     CFUserNotificationDisplayAlert(0, kCFUserNotificationStopAlertLevel,
@@ -276,7 +270,6 @@ int Platform::showMultipleInstanceError([[maybe_unused]] int argc, [[maybe_unuse
                                    nullptr, nullptr, nullptr, nullptr);
     CFRelease(cfMessage);
 #elif defined(Q_OS_WIN)
-    // MessageBoxW is GUI-only; also write to stderr so a CLI/headless launch sees the reason.
     fprintf(stderr, "Error: %s\n", message.toLocal8Bit().constData());
     MessageBoxW(nullptr, message.toStdWString().c_str(), L"Error", MB_OK | MB_ICONERROR);
 #else
@@ -295,4 +288,59 @@ bool Platform::checkSingleInstance(bool allowMultiple)
     static RunGuard guard(runguardString);
     return guard.tryToRun();
 }
+
+QString Platform::deepLinkServerName()
+{
+    return QStringLiteral("%1 DeepLink").arg(QLatin1String(QGC_APP_NAME));
+}
+
+bool Platform::forwardDeepLink(const QUrl& link, const QString& serverName)
+{
+    int argc = 0;
+    const std::unique_ptr<QCoreApplication> app(QCoreApplication::instance() ? nullptr
+                                                                             : new QCoreApplication(argc, nullptr));
+#ifdef Q_OS_WIN
+    (void) AllowSetForegroundWindow(ASFW_ANY);
 #endif
+    QLocalSocket socket;
+    socket.connectToServer(serverName);
+    if (!socket.waitForConnected(2000)) {
+        return false;
+    }
+    socket.write(link.toEncoded() + '\n');
+    const bool written = socket.waitForBytesWritten(2000);
+    socket.disconnectFromServer();
+    return written;
+}
+
+void Platform::receiveForwardedDeepLinks(QObject* owner, std::function<void(const QUrl&)> onLink,
+                                         const QString& serverName)
+{
+    auto* server = new QLocalServer(owner);
+    (void) QLocalServer::removeServer(serverName);
+    if (!server->listen(serverName)) {
+        qWarning() << "deep link server failed to listen:" << server->errorString();
+        return;
+    }
+    (void) QObject::connect(server, &QLocalServer::newConnection, server, [server, onLink]() {
+        QLocalSocket* socket = server->nextPendingConnection();
+        const auto drain = [socket, onLink]() {
+            if (socket->canReadLine()) {
+                onLink(QUrl::fromEncoded(socket->readLine().trimmed()));
+                socket->disconnectFromServer();
+            }
+        };
+        (void) QObject::connect(socket, &QLocalSocket::readyRead, socket, drain);
+        (void) QObject::connect(socket, &QLocalSocket::disconnected, socket, &QObject::deleteLater);
+        drain();
+    });
+}
+#endif
+
+std::optional<QUrl> Platform::deepLinkArg(int argc, char* argv[])
+{
+    const auto args = std::span(argv, static_cast<size_t>(argc)).subspan(argc > 0 ? 1 : 0);
+    const auto it = std::ranges::find_if(
+        args, [](const char* arg) { return QString::fromLocal8Bit(arg).startsWith(QStringLiteral("aircast-qgc://")); });
+    return it == args.end() ? std::nullopt : std::optional<QUrl>(QUrl(QString::fromLocal8Bit(*it)));
+}

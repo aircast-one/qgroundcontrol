@@ -9,18 +9,17 @@ class PlatformTest : public UnitTest
 
 private slots:
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
-    // Single instance guard tests
     void _testCheckSingleInstanceAllowMultiple();
     void _testCheckSingleInstanceBlocks();
+    void _testForwardedDeepLinkReachesRunningInstance();
 #endif
 
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
-    // Root detection tests (Linux only)
     void _testIsRunningAsRootNormal();
 #endif
 
 #if defined(QGC_UNITTEST_BUILD)
-    // Unit-test initialization environment setup
     void _testInitializeSetsUnitTestEnvironment();
 #endif
+    void _testDeepLinkArgFindsLink();
 };

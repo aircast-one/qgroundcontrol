@@ -1,6 +1,8 @@
 #include "PlatformTest.h"
 
 #include <QtCore/QByteArray>
+#include <QtCore/QCoreApplication>
+#include <QtCore/QUrl>
 
 #include "Fixtures/RAIIFixtures.h"
 #include "Platform.h"
@@ -8,13 +10,10 @@
 #include "UnitTest.h"
 #include "qgc_version.h"
 
-
 #if !defined(Q_OS_ANDROID) && !defined(Q_OS_IOS)
 void PlatformTest::_testCheckSingleInstanceAllowMultiple()
 {
-    // When allowMultiple is true, should always return true (allow running)
     QVERIFY(Platform::checkSingleInstance(true));
-    // Call multiple times to ensure it's consistent
     QVERIFY(Platform::checkSingleInstance(true));
     QVERIFY(Platform::checkSingleInstance(true));
 }
@@ -27,19 +26,29 @@ void PlatformTest::_testCheckSingleInstanceBlocks()
         QSKIP("Single-instance lock is already held by another process.");
     }
 
-    // With the lock already held, Platform guard should refuse startup.
     QVERIFY(!Platform::checkSingleInstance(false));
 }
-#endif  // !Q_OS_ANDROID && !Q_OS_IOS
+
+void PlatformTest::_testForwardedDeepLinkReachesRunningInstance()
+{
+    const QString serverName = QStringLiteral("/tmp/qgc-deeplink-%1").arg(QCoreApplication::applicationPid());
+    const QUrl link(QStringLiteral("aircast-qgc://setup?host=pi4.local"));
+    QVERIFY(!Platform::forwardDeepLink(link, serverName));
+
+    QObject owner;
+    QUrl received;
+    Platform::receiveForwardedDeepLinks(
+        &owner, [&received](const QUrl& forwarded) { received = forwarded; }, serverName);
+    QVERIFY(Platform::forwardDeepLink(link, serverName));
+    QTRY_COMPARE_WITH_TIMEOUT(received, link, 5000);
+}
+#endif
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
 void PlatformTest::_testIsRunningAsRootNormal()
 {
-    // In normal test execution, we should NOT be running as root
-    // If tests are run as root, this test will fail (which is intentional -
-    // running tests as root is discouraged)
     QVERIFY2(!Platform::isRunningAsRoot(), "Tests should not be run as root. Running QGC as root is dangerous.");
 }
-#endif  // Q_OS_LINUX && !Q_OS_ANDROID
+#endif
 
 #if defined(QGC_UNITTEST_BUILD)
 void PlatformTest::_testInitializeSetsUnitTestEnvironment()
@@ -66,5 +75,18 @@ void PlatformTest::_testInitializeSetsUnitTestEnvironment()
     QCOMPARE(qgetenv("QT_QPA_PLATFORM"), QByteArray("offscreen"));
 }
 #endif
+
+void PlatformTest::_testDeepLinkArgFindsLink()
+{
+    char app[] = "AircastQGC";
+    char option[] = "--logging:API.QGCApplication";
+    char link[] = "aircast-qgc://setup?host=pi4.local";
+    char* argv[] = {app, option, link};
+    QCOMPARE(Platform::deepLinkArg(3, argv).value_or(QUrl()),
+             QUrl(QStringLiteral("aircast-qgc://setup?host=pi4.local")));
+    QVERIFY(!Platform::deepLinkArg(2, argv));
+    char* linkAsProgram[] = {link};
+    QVERIFY(!Platform::deepLinkArg(1, linkAsProgram));
+}
 
 UT_REGISTER_TEST(PlatformTest, TestLabel::Unit, TestLabel::Utilities)
