@@ -8,6 +8,8 @@ use crate::packetradio::{
     ANTENNA_COUNT, Adapter, DEFAULT_KEY_FILE, Key, Out, POLL_INTERVAL_MS, PacketRadio, Settings,
     Status,
 };
+#[cfg(test)]
+use crate::packetradio::{VIDEO_RETURN_MS, VIDEO_STALL_MS};
 
 pub trait Radio {
     fn devices(&self) -> Vec<Adapter>;
@@ -90,6 +92,19 @@ fn without_radio(
     Some((next, restored))
 }
 
+fn shown_instead(
+    cameras: &[Camera],
+    active: i64,
+    showing: &str,
+    wanted: impl Fn(&Camera) -> bool,
+) -> Option<i64> {
+    usize::try_from(active)
+        .ok()
+        .and_then(|at| cameras.get(at))
+        .filter(|camera| camera.name == showing)?;
+    cameras.iter().position(wanted).map(|at| at as i64)
+}
+
 #[derive(Default)]
 pub struct Driver {
     pub machine: PacketRadio,
@@ -97,6 +112,7 @@ pub struct Driver {
     retry_due: Option<u64>,
     poll_due: Option<u64>,
     saved_video: Option<SavedVideo>,
+    standing_in: Option<Camera>,
 }
 
 fn link_fields(settings: &Settings) -> (u8, i64, &str, bool, &str) {
@@ -146,6 +162,8 @@ impl Driver {
                 let outs = self.machine.on_rtp_stream(&codec);
                 self.execute(radio, store, settings, default_key, outs, now_ms);
             }
+            let outs = self.machine.on_video_flow(radio.rtp_packets(), now_ms);
+            self.execute(radio, store, settings, default_key, outs, now_ms);
             if radio.take_stopped() {
                 let outs = self.machine.on_wifi_stopped(settings, &devices());
                 self.execute(radio, store, settings, default_key, outs, now_ms);
@@ -238,6 +256,7 @@ impl Driver {
                 }
             }
             Out::RestoreVideo => {
+                self.standing_in = None;
                 if let Some(saved) = self.saved_video.take() {
                     store.edit_cameras(&|cameras, active| {
                         without_radio(
@@ -248,6 +267,42 @@ impl Driver {
                         )
                     });
                     store.write(VIDEO_LOW_LATENCY, saved.low_latency.as_deref());
+                }
+            }
+            Out::FallBackVideo => {
+                let standby = self
+                    .saved_video
+                    .as_ref()
+                    .and_then(|saved| Some((saved.shown.clone()?, saved.low_latency.clone())))
+                    .filter(|(shown, _)| shown.name != RADIO_CAMERA);
+                if let Some((shown, low_latency)) = standby {
+                    let moved = std::cell::Cell::new(false);
+                    store.edit_cameras(&|cameras, active| {
+                        let to = shown_instead(cameras, active, RADIO_CAMERA, |camera| {
+                            *camera == shown
+                        })?;
+                        moved.set(true);
+                        Some((cameras.to_vec(), to))
+                    });
+                    if moved.get() {
+                        store.write(VIDEO_LOW_LATENCY, low_latency.as_deref());
+                        self.standing_in = Some(shown);
+                    }
+                }
+            }
+            Out::ReturnVideo => {
+                if let Some(standing_in) = self.standing_in.take() {
+                    let moved = std::cell::Cell::new(false);
+                    store.edit_cameras(&|cameras, active| {
+                        let to = shown_instead(cameras, active, &standing_in.name, |camera| {
+                            camera.name == RADIO_CAMERA
+                        })?;
+                        moved.set(true);
+                        Some((cameras.to_vec(), to))
+                    });
+                    if moved.get() {
+                        store.write(VIDEO_LOW_LATENCY, Some("true"));
+                    }
                 }
             }
             Out::Status(_) | Out::Statistics | Out::Adapters => {}
@@ -658,11 +713,14 @@ pub fn snapshot(now_ms: u64) -> Option<Value> {
     radio()?;
     let held = driver();
     let mut view = held.machine.snapshot(now_ms);
-    view["statusText"] = json!(status_text(
-        held.machine.status(),
-        held.machine.adapter(),
-        held.machine.start_error()
-    ));
+    view["statusText"] = json!(match &held.standing_in {
+        Some(camera) => format!("Radio video lost — showing {}", camera.name),
+        None => status_text(
+            held.machine.status(),
+            held.machine.adapter(),
+            held.machine.start_error()
+        ),
+    });
     Some(view)
 }
 
@@ -843,6 +901,128 @@ mod tests {
             radio.calls.borrow().last().map(String::as_str),
             Some("stop")
         );
+    }
+
+    fn flying_on_the_radio(radio: &Fake, store: &Memory, driver: &mut Driver) {
+        store.write(
+            VIDEO_CAMERAS,
+            Some(&crate::cameras::encode(&[Camera::new(
+                "Over 4G",
+                "WebRTC (WHEP) Video Stream",
+                "https://sfu.example/whep/drone/cam",
+            )])),
+        );
+        store.write(VIDEO_LOW_LATENCY, Some("false"));
+        driver.tick(radio, store, &enabled(), Some("/k"), 0);
+        *radio.rtp.borrow_mut() = 5;
+        *radio.codec.borrow_mut() = Some("H265".into());
+        driver.tick(radio, store, &enabled(), Some("/k"), 100);
+        assert_eq!(store.read(VIDEO_ACTIVE).as_deref(), Some("1"));
+    }
+
+    fn one_adapter() -> Fake {
+        Fake {
+            devices: vec![Adapter {
+                display_name: "RTL8812AU [1:2]".into(),
+                known: true,
+            }],
+            ..Fake::default()
+        }
+    }
+
+    #[test]
+    fn radio_video_that_goes_quiet_hands_the_picture_to_the_camera_shown_before_and_takes_it_back()
+    {
+        let (radio, store, mut driver) = (one_adapter(), Memory::default(), Driver::default());
+        flying_on_the_radio(&radio, &store, &mut driver);
+        driver.tick(&radio, &store, &enabled(), Some("/k"), 400);
+        assert_eq!(
+            store.read(VIDEO_ACTIVE).as_deref(),
+            Some("1"),
+            "a short gap is not a lost link"
+        );
+        driver.tick(&radio, &store, &enabled(), Some("/k"), 100 + VIDEO_STALL_MS);
+        assert_eq!(
+            (
+                store.read(VIDEO_ACTIVE).as_deref(),
+                store.read(VIDEO_LOW_LATENCY).as_deref()
+            ),
+            (Some("0"), Some("false")),
+            "the 4G camera is on screen with the buffering it had"
+        );
+        let returned = 5000;
+        *radio.rtp.borrow_mut() = 6;
+        driver.tick(&radio, &store, &enabled(), Some("/k"), returned);
+        *radio.rtp.borrow_mut() = 7;
+        driver.tick(
+            &radio,
+            &store,
+            &enabled(),
+            Some("/k"),
+            returned + VIDEO_RETURN_MS - 1,
+        );
+        assert_eq!(
+            store.read(VIDEO_ACTIVE).as_deref(),
+            Some("0"),
+            "a radio that has only just come back is not trusted yet"
+        );
+        *radio.rtp.borrow_mut() = 8;
+        driver.tick(
+            &radio,
+            &store,
+            &enabled(),
+            Some("/k"),
+            returned + VIDEO_RETURN_MS,
+        );
+        assert_eq!(
+            (
+                store.read(VIDEO_ACTIVE).as_deref(),
+                store.read(VIDEO_LOW_LATENCY).as_deref()
+            ),
+            (Some("1"), Some("true")),
+            "steady radio video is shown again"
+        );
+    }
+
+    #[test]
+    fn a_camera_the_pilot_picked_during_the_handoff_stays_on_screen_when_the_radio_returns() {
+        let (radio, store, mut driver) = (one_adapter(), Memory::default(), Driver::default());
+        flying_on_the_radio(&radio, &store, &mut driver);
+        let listed = crate::cameras::parse(&store.read(VIDEO_CAMERAS).unwrap()).unwrap();
+        let belly = Camera::new("Belly", "RTSP Video Stream", "rtsp://10.0.0.5:8554/belly");
+        store.write(
+            VIDEO_CAMERAS,
+            Some(&crate::cameras::encode(
+                &listed.into_iter().chain([belly]).collect::<Vec<_>>(),
+            )),
+        );
+        driver.tick(&radio, &store, &enabled(), Some("/k"), 100 + VIDEO_STALL_MS);
+        assert_eq!(store.read(VIDEO_ACTIVE).as_deref(), Some("0"));
+        store.write(VIDEO_ACTIVE, Some("2"));
+        *radio.rtp.borrow_mut() = 6;
+        driver.tick(&radio, &store, &enabled(), Some("/k"), 5000);
+        *radio.rtp.borrow_mut() = 7;
+        driver.tick(
+            &radio,
+            &store,
+            &enabled(),
+            Some("/k"),
+            5000 + VIDEO_RETURN_MS,
+        );
+        assert_eq!(store.read(VIDEO_ACTIVE).as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn a_pilot_with_no_other_camera_keeps_the_radio_picture_through_a_gap() {
+        let (radio, store, mut driver) = (one_adapter(), Memory::default(), Driver::default());
+        store.write(VIDEO_CAMERAS, Some(&crate::cameras::encode(&[])));
+        driver.tick(&radio, &store, &enabled(), Some("/k"), 0);
+        *radio.rtp.borrow_mut() = 5;
+        *radio.codec.borrow_mut() = Some("H264".into());
+        driver.tick(&radio, &store, &enabled(), Some("/k"), 100);
+        driver.tick(&radio, &store, &enabled(), Some("/k"), 100 + VIDEO_STALL_MS);
+        assert_eq!(store.read(VIDEO_ACTIVE).as_deref(), Some("0"));
+        assert_eq!(store.read(VIDEO_LOW_LATENCY).as_deref(), Some("true"));
     }
 
     #[test]

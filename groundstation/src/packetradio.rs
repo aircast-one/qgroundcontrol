@@ -10,6 +10,8 @@ pub const VIDEO_HOST: &str = "0.0.0.0";
 pub const RETRY_INTERVAL_MS: u64 = 3000;
 pub const POLL_INTERVAL_MS: u64 = 1000;
 pub const STATS_STALE_MS: u64 = 2 * POLL_INTERVAL_MS;
+pub const VIDEO_STALL_MS: u64 = 500;
+pub const VIDEO_RETURN_MS: u64 = 3000;
 pub const DEFAULT_KEY_FILE: &str = "openipc-default-gs.key";
 pub const DEFAULT_GS_KEY_HEX: &str = "bbb7ed6e83a46a8a9b8a12a0f98ece2bdc978705b8204701b2085fa28cac7b460e05c48a6195fb70921c747a66e83c02e640bd6bbeb5b251537a98a27416a263";
 pub const CODEC_H265: &str = "H265";
@@ -258,6 +260,8 @@ pub enum Out {
         save_previous: bool,
     },
     RestoreVideo,
+    FallBackVideo,
+    ReturnVideo,
     Status(Status),
     Statistics,
     Adapters,
@@ -281,6 +285,10 @@ pub struct PacketRadio {
     retry_armed: bool,
     polling: bool,
     video_overridden: bool,
+    flow_packets: i64,
+    last_flow_ms: Option<u64>,
+    steady_since_ms: Option<u64>,
+    fallen_back: bool,
 }
 
 impl PacketRadio {
@@ -582,6 +590,9 @@ impl PacketRadio {
             return Vec::new();
         }
         let save_previous = !std::mem::replace(&mut self.video_overridden, true);
+        self.fallen_back = false;
+        self.last_flow_ms = None;
+        self.steady_since_ms = None;
         vec![Out::ApplyVideo {
             source: video_source(codec),
             host: VIDEO_HOST,
@@ -589,6 +600,38 @@ impl PacketRadio {
             low_latency: true,
             save_previous,
         }]
+    }
+
+    pub fn on_video_flow(&mut self, total: i64, now_ms: u64) -> Vec<Out> {
+        if !self.running || !self.video_overridden {
+            return Vec::new();
+        }
+        let flowing = std::mem::replace(&mut self.flow_packets, total) != total;
+        if flowing {
+            self.last_flow_ms = Some(now_ms);
+            let since = *self.steady_since_ms.get_or_insert(now_ms);
+            let steady = now_ms.saturating_sub(since) >= VIDEO_RETURN_MS;
+            return match self.fallen_back && steady {
+                true => {
+                    self.fallen_back = false;
+                    vec![Out::ReturnVideo]
+                }
+                false => Vec::new(),
+            };
+        }
+        let last = *self.last_flow_ms.get_or_insert(now_ms);
+        if now_ms.saturating_sub(last) < VIDEO_STALL_MS {
+            return Vec::new();
+        }
+        self.steady_since_ms = None;
+        match std::mem::replace(&mut self.fallen_back, true) {
+            true => Vec::new(),
+            false => vec![Out::FallBackVideo],
+        }
+    }
+
+    pub fn fallen_back(&self) -> bool {
+        self.fallen_back
     }
 
     pub fn on_adaptive_changed(&mut self, settings: &Settings) -> Vec<Out> {
@@ -641,6 +684,9 @@ impl PacketRadio {
         self.reading = None;
         self.video_packets = None;
         self.acknowledged_video_packets = None;
+        self.fallen_back = false;
+        self.last_flow_ms = None;
+        self.steady_since_ms = None;
         let restore = std::mem::take(&mut self.video_overridden).then_some(Out::RestoreVideo);
         released
             .into_iter()
