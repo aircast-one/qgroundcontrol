@@ -8,20 +8,23 @@
  ****************************************************************************/
 
 #include "AircastDeviceSetupTest.h"
+
+#include <QtCore/QJsonArray>
+#include <QtCore/QJsonDocument>
+#include <QtCore/QJsonObject>
+#include <QtCore/QRegularExpression>
+#include <QtNetwork/QTcpServer>
+#include <QtNetwork/QTcpSocket>
+#include <QtTest/QTest>
+#include <algorithm>
+
 #include "LinkManager.h"
+#include "LogManager.h"
 #include "QGCApplication.h"
 #include "QmlObjectListModel.h"
 #include "SettingsManager.h"
 #include "UDPLink.h"
 #include "VideoSettings.h"
-
-#include <QtCore/QJsonArray>
-#include <QtCore/QJsonDocument>
-#include <QtCore/QJsonObject>
-#include <QtNetwork/QTcpServer>
-#include <QtNetwork/QTcpSocket>
-#include <QtCore/QRegularExpression>
-#include <QtTest/QTest>
 
 namespace {
 
@@ -97,14 +100,27 @@ void _applySetupDeepLink(const FakeAircastd &device)
     qgcApp()->handleDeepLink(QUrl(QStringLiteral("aircast-qgc://setup?host=%1").arg(device.hostWithPort())));
 }
 
-} // namespace
+bool _setupMessageShown(const QRegularExpression& pattern)
+{
+    const QList<LogEntry> shown = LogManager::capturedMessages(QStringLiteral("API.QGCApplication.AppMessage"));
+    return std::any_of(shown.cbegin(), shown.cend(),
+                       [&pattern](const LogEntry& entry) { return pattern.match(entry.message).hasMatch(); });
+}
+
+}  // namespace
 
 void AircastDeviceSetupTest::_configuresCamerasAndTelemetryFromDevice()
 {
     FakeAircastd device;
     device.setDevice({QStringLiteral("cam1"), QStringLiteral("cam2")}, {QStringLiteral("udps:0.0.0.0:14550")});
 
+    const QRegularExpression report(
+        QStringLiteral("(?s)Set up from 127\\.0\\.0\\.1.*Video: showing cam1\\. Also in the camera list: "
+                       "cam2\\..*Telemetry: connected over UDP 14550\\."));
+    expectAppMessage(report);
     _applySetupDeepLink(device);
+    QTRY_VERIFY_WITH_TIMEOUT(_setupMessageShown(report), 5000);
+    verifyExpectedLogMessage();
 
     VideoSettings *videoSettings = SettingsManager::instance()->videoSettings();
     QTRY_COMPARE_WITH_TIMEOUT(videoSettings->rtspUrl()->rawValue().toString(), QStringLiteral("rtsp://127.0.0.1:8554/cam1"), 5000);
@@ -135,11 +151,21 @@ void AircastDeviceSetupTest::_reapplyReplacesExistingLink()
 {
     FakeAircastd device;
     device.setDevice({QStringLiteral("cam1")}, {QStringLiteral("udps:0.0.0.0:14550")});
+    const QRegularExpression first(
+        QStringLiteral("(?s)Video: showing cam1\\..*Telemetry: connected over UDP 14550\\."));
+    expectAppMessage(first);
     _applySetupDeepLink(device);
-    QTRY_COMPARE_WITH_TIMEOUT(_aircastLinkConfigs().size(), 1, 5000);
+    QTRY_VERIFY_WITH_TIMEOUT(_setupMessageShown(first), 5000);
+    verifyExpectedLogMessage();
+    QCOMPARE(_aircastLinkConfigs().size(), 1);
 
     device.setDevice({QStringLiteral("front")}, {QStringLiteral("udps:0.0.0.0:14551")});
+    const QRegularExpression second(
+        QStringLiteral("(?s)Video: showing front\\..*Telemetry: connected over UDP 14551\\."));
+    expectAppMessage(second);
     _applySetupDeepLink(device);
+    QTRY_VERIFY_WITH_TIMEOUT(_setupMessageShown(second), 5000);
+    verifyExpectedLogMessage();
 
     VideoSettings *videoSettings = SettingsManager::instance()->videoSettings();
     QTRY_COMPARE_WITH_TIMEOUT(videoSettings->rtspUrl()->rawValue().toString(), QStringLiteral("rtsp://127.0.0.1:8554/front"), 5000);
@@ -156,16 +182,17 @@ void AircastDeviceSetupTest::_clientOnlyTelemetryEndpointCreatesNoLink()
     FakeAircastd device;
     device.setDevice({QStringLiteral("cam1")}, {QStringLiteral("udpc:10.0.0.5:14550")});
 
+    const QRegularExpression report(QStringLiteral(
+        "(?s)Video: showing cam1\\..*Telemetry: 127\\.0\\.0\\.1 offers no connection a ground station can open\\."));
     expectLogMessage("API.QGCApplication", QtWarningMsg, QRegularExpression(QStringLiteral("no udps/tcps telemetry endpoint")));
+    expectAppMessage(report);
     _applySetupDeepLink(device);
+    QTRY_VERIFY_WITH_TIMEOUT(_setupMessageShown(report), 5000);
+    verifyExpectedLogMessage();
+    verifyExpectedLogMessage();
 
     VideoSettings *videoSettings = SettingsManager::instance()->videoSettings();
-    QTRY_COMPARE_WITH_TIMEOUT(videoSettings->rtspUrl()->rawValue().toString(), QStringLiteral("rtsp://127.0.0.1:8554/cam1"), 5000);
-
-    // The camera and telemetry replies land independently; give the telemetry
-    // handler a bounded window to (wrongly) create a link before asserting.
-    QTest::qWait(200);
-    verifyExpectedLogMessage();
+    QCOMPARE(videoSettings->rtspUrl()->rawValue().toString(), QStringLiteral("rtsp://127.0.0.1:8554/cam1"));
     QCOMPARE(_aircastLinkConfigs().size(), 0);
 }
 

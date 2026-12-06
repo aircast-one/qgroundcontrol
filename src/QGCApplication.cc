@@ -678,6 +678,11 @@ void QGCApplication::handleDeepLink(const QUrl& url)
     if (url.scheme() != QStringLiteral("aircast-qgc")) {
         return;
     }
+    if (QQuickWindow* window = mainRootWindow()) {
+        window->setWindowStates(window->windowStates() & ~Qt::WindowMinimized);
+        window->raise();
+        window->requestActivate();
+    }
     if (_settingsReady) {
         _applyDeepLink(url);
     } else {
@@ -740,26 +745,33 @@ void QGCApplication::_setupFromDevice(const QString& host)
     const QString bareHost = host.section(QLatin1Char(':'), 0, 0);
     QNetworkAccessManager* nam = new QNetworkAccessManager(this);
     const auto remaining = std::make_shared<int>(2);
-    const auto fetch = [this, nam, remaining, host, bareHost](
-                           const QString& path, void (QGCApplication::*apply)(const QString&, const QJsonObject&)) {
+    const auto outcomes = std::make_shared<QStringList>(QStringList{QString(), QString()});
+    const auto fetch = [this, nam, remaining, outcomes, host, bareHost](
+                           int slot, const QString& area, const QString& path,
+                           QString (QGCApplication::*apply)(const QString&, const QJsonObject&)) {
         QNetworkReply* reply = nam->get(QNetworkRequest(QUrl(QStringLiteral("http://%1%2").arg(host, path))));
-        connect(reply, &QNetworkReply::finished, this, [this, nam, remaining, reply, host, bareHost, path, apply]() {
-            reply->deleteLater();
-            if (--(*remaining) == 0) {
-                nam->deleteLater();
-            }
-            if (reply->error() != QNetworkReply::NoError) {
-                qCWarning(QGCApplicationLog) << "Aircast device setup failed" << host << path << reply->errorString();
-                return;
-            }
-            (this->*apply)(bareHost, QJsonDocument::fromJson(reply->readAll()).object());
-        });
+        connect(
+            reply, &QNetworkReply::finished, this,
+            [this, nam, remaining, outcomes, reply, host, bareHost, slot, area, path, apply]() {
+                reply->deleteLater();
+                if (reply->error() != QNetworkReply::NoError) {
+                    qCWarning(QGCApplicationLog)
+                        << "Aircast device setup failed" << host << path << reply->errorString();
+                    (*outcomes)[slot] = tr("%1: could not reach %2 (%3).").arg(area, bareHost, reply->errorString());
+                } else {
+                    (*outcomes)[slot] = (this->*apply)(bareHost, QJsonDocument::fromJson(reply->readAll()).object());
+                }
+                if (--(*remaining) == 0) {
+                    nam->deleteLater();
+                    showAppMessage(outcomes->join(QLatin1Char('\n')), tr("Set up from %1").arg(bareHost));
+                }
+            });
     };
-    fetch(QStringLiteral("/api/stream/config"), &QGCApplication::_applyDeviceCameras);
-    fetch(QStringLiteral("/api/telemetry/config"), &QGCApplication::_applyDeviceTelemetry);
+    fetch(0, tr("Video"), QStringLiteral("/api/stream/config"), &QGCApplication::_applyDeviceCameras);
+    fetch(1, tr("Telemetry"), QStringLiteral("/api/telemetry/config"), &QGCApplication::_applyDeviceTelemetry);
 }
 
-void QGCApplication::_applyDeviceCameras(const QString& host, const QJsonObject& config)
+QString QGCApplication::_applyDeviceCameras(const QString& host, const QJsonObject& config)
 {
     const QJsonObject paths = config.value(QStringLiteral("paths")).toObject();
     QStringList cams;
@@ -770,12 +782,12 @@ void QGCApplication::_applyDeviceCameras(const QString& host, const QJsonObject&
     }
     if (cams.isEmpty()) {
         qCWarning(QGCApplicationLog) << "Aircast device setup: no cameras configured on" << host;
-        return;
+        return tr("Video: %1 has no camera set up.").arg(host);
     }
 
     VideoSettings* videoSettings = SettingsManager::instance()->videoSettings();
     if (!videoSettings) {
-        return;
+        return tr("Video: video settings are not ready yet, try again.");
     }
     videoSettings->rtspUrl()->setRawValue(QStringLiteral("rtsp://%1:8554/%2").arg(host, cams.first()));
     videoSettings->videoSource()->setRawValue(QString::fromUtf8(VideoSettings::videoSourceRTSP));
@@ -793,9 +805,12 @@ void QGCApplication::_applyDeviceCameras(const QString& host, const QJsonObject&
         QString::fromUtf8(QJsonDocument(extras).toJson(QJsonDocument::Compact)));
 
     qCDebug(QGCApplicationLog) << "Aircast device setup: configured" << cams.size() << "camera(s) from" << host;
+    return cams.size() == 1 ? tr("Video: showing %1.").arg(cams.first())
+                            : tr("Video: showing %1. Also in the camera list: %2.")
+                                  .arg(cams.first(), cams.mid(1).join(QStringLiteral(", ")));
 }
 
-void QGCApplication::_applyDeviceTelemetry(const QString& host, const QJsonObject& config)
+QString QGCApplication::_applyDeviceTelemetry(const QString& host, const QJsonObject& config)
 {
     const QJsonArray endpoints = config.value(QStringLiteral("endpoints")).toArray();
     const auto serverPort = [&endpoints](const QString& scheme) -> quint16 {
@@ -824,10 +839,12 @@ void QGCApplication::_applyDeviceTelemetry(const QString& host, const QJsonObjec
     }
 
     LinkConfiguration* linkConfig = nullptr;
+    QString via;
     if (const quint16 udpPort = serverPort(QStringLiteral("udps"))) {
         UDPConfiguration* udpConfig = new UDPConfiguration(linkName);
         udpConfig->addHost(host, udpPort);
         linkConfig = udpConfig;
+        via = QStringLiteral("UDP %1").arg(udpPort);
     } else if (const quint16 tcpPort = serverPort(QStringLiteral("tcps"))) {
         TCPConfiguration* tcpConfig = new TCPConfiguration(linkName);
         QString address = host;
@@ -836,16 +853,17 @@ void QGCApplication::_applyDeviceTelemetry(const QString& host, const QJsonObjec
             if (resolved.isEmpty()) {
                 qCWarning(QGCApplicationLog) << "Aircast device setup: could not resolve" << host;
                 delete tcpConfig;
-                return;
+                return tr("Telemetry: %1 could not be found on the network.").arg(host);
             }
             address = resolved.first().toString();
         }
         tcpConfig->setHost(address);
         tcpConfig->setPort(tcpPort);
         linkConfig = tcpConfig;
+        via = QStringLiteral("TCP %1").arg(tcpPort);
     } else {
         qCWarning(QGCApplicationLog) << "Aircast device setup: no udps/tcps telemetry endpoint on" << host << endpoints;
-        return;
+        return tr("Telemetry: %1 offers no connection a ground station can open.").arg(host);
     }
 
     linkConfig->setAutoConnect(true);
@@ -856,9 +874,10 @@ void QGCApplication::_applyDeviceTelemetry(const QString& host, const QJsonObjec
     linkMgr->saveLinkConfigurationList();
     if (linkMgr->createConnectedLink(sharedConfig)) {
         qCDebug(QGCApplicationLog) << "Aircast device setup: telemetry link connected" << linkName;
-    } else {
-        qCWarning(QGCApplicationLog) << "Aircast device setup: telemetry link failed to connect" << linkName;
+        return tr("Telemetry: connected over %1.").arg(via);
     }
+    qCWarning(QGCApplicationLog) << "Aircast device setup: telemetry link failed to connect" << linkName;
+    return tr("Telemetry: the %1 link to %2 did not connect.").arg(via, host);
 }
 
 bool QGCApplication::event(QEvent* e)

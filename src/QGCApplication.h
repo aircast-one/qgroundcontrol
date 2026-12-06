@@ -150,8 +150,8 @@ private:
     /// Fetch /api/stream/config and /api/telemetry/config from an aircastd
     /// device and configure cameras and the telemetry link from them.
     void _setupFromDevice(const QString& host);
-    void _applyDeviceCameras(const QString& host, const QJsonObject& config);
-    void _applyDeviceTelemetry(const QString& host, const QJsonObject& config);
+    QString _applyDeviceCameras(const QString& host, const QJsonObject& config);
+    QString _applyDeviceTelemetry(const QString& host, const QJsonObject& config);
 
     /// Initialize the application for normal application boot. Or in other words we are not going to run unit tests.
     void _initForNormalAppBoot();
