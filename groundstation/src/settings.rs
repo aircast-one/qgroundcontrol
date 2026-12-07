@@ -1648,7 +1648,7 @@ const STREAM_ONLY: [&str; 4] = [
     "aspectRatio",
 ];
 
-const PLAYS_A_BACKUP: bool = cfg!(not(any(target_os = "android", target_os = "ios")));
+pub(crate) const PLAYS_A_BACKUP: bool = cfg!(not(any(target_os = "android", target_os = "ios")));
 
 pub fn video_row_shown(name: &str, stream_source: bool) -> bool {
     match name {

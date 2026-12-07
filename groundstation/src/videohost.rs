@@ -103,7 +103,7 @@ pub fn settings_from(
         active_source: number(crate::cameras::ACTIVE_FACT, 0),
         multi_view: flag("multiViewEnabled", false),
         pip_shown: false,
-        backup: flag("backupVideo", false),
+        backup: crate::settings::PLAYS_A_BACKUP && flag("backupVideo", true),
         stream_enabled: flag("streamEnabled", true),
         low_latency: flag("lowLatencyMode", false),
         save_path_set: false,
@@ -1912,6 +1912,7 @@ mod tests {
         let mut host = Host::default();
         let outs = host.state.on_settings(Settings {
             multi_view,
+            backup: false,
             pip_shown: true,
             ..settings_from(
                 &|name| {

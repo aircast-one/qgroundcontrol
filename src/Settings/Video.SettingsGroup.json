@@ -69,7 +69,7 @@
             "shortDesc": "Keep a backup camera ready",
             "longDesc": "Plays your next camera in the background and shows it the moment the main picture stops. That camera streams the whole time, so it uses mobile data when it comes over 4G.",
             "type": "bool",
-            "default": false,
+            "default": true,
             "label": "Keep a backup camera ready"
         },
         {
