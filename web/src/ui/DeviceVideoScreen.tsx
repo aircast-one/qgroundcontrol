@@ -1,7 +1,7 @@
-import { ActionButton, CopyRow, DeviceColumns, DeviceDisclosure, DeviceForm, DeviceSection, DeviceText, DeviceWaiting, LinkButton } from '@/ui/DeviceKit';
-import { ButtonRow, StatusLine, StepText } from '@/ui/DeviceKitSettings';
+import { DeviceColumns, DeviceDisclosure, DeviceForm, DeviceSection, DeviceSwitchRow, DeviceText, DeviceWaiting } from '@/ui/DeviceKit';
+import { StatusLine } from '@/ui/DeviceKitSettings';
 import type { DeviceScreenProps } from '@/ui/DeviceScreens';
-import { SHARING_OFF, SharingStage, type PublicSharing, type RadioSettings, parseVideo } from '@/ui/DeviceVideo';
+import { type PublicSharing, type RadioSettings, parseVideo } from '@/ui/DeviceVideo';
 import { useDeviceView } from '@/ui/DeviceView';
 import { SetupRow } from '@/ui/SetupRow';
 
@@ -45,58 +45,16 @@ const RadioSection = ({ radio }: { radio: RadioSettings }) => (
 );
 
 const SharingSection = ({ sharing }: { sharing: PublicSharing }) => (
-  <DeviceSection title="Public viewer (Cloudflare)" badge={sharing.status}>
-    {sharing.stage === SharingStage.Live ? (
-      <>
-        <DeviceText text="Public sharing is on. Every camera that publishes to Cloudflare shows a public share link — hand it to anyone, no login or VPN, and it survives the backend going down." />
-        <CopyRow label="Bridge Worker" text={sharing.baseUrl} />
-        <ButtonRow>
-          <ActionButton
-            label="Turn off"
-            request={{ method: 'PUT', path: '/api/v1/settings/cloudflare', body: SHARING_OFF }}
-            success="Public sharing turned off."
-            confirm={{ title: 'Turn off public sharing?', text: 'Turn off public sharing? Existing share links stop working.', confirm: 'Turn off' }}
-          />
-        </ButtonRow>
-      </>
-    ) : sharing.stage === SharingStage.Deploy ? (
-      <>
-        <StepText step={1} title="Deploy the bridge to your Cloudflare account" text="One click — Cloudflare copies the bridge into your account and creates its storage. Sign in when asked." />
-        <ButtonRow>
-          <LinkButton href={sharing.deployUrl} external>
-            Deploy to Cloudflare
-          </LinkButton>
-        </ButtonRow>
-        <StepText step={2} title="Paste these two keys when Cloudflare asks for secrets" />
-        <CopyRow label="SIGN_KEY" text={sharing.signKey} hint="Signs share links (generated on this device)." />
-        <CopyRow label="DEVICE_TOKEN" text={sharing.deviceToken} hint="Lets this device report the live session (generated on this device)." />
-        <StatusLine text="Your Cloudflare app secret is sent automatically by this device — you don't need to set it." />
-        <StepText step={3} title="Paste the Worker URL Cloudflare gives you" />
-        <DeviceForm
-          method="PUT"
-          path="/api/v1/settings/cloudflare"
-          submit="Connect"
-          success="Public sharing is on."
-          extra={{ signKey: sharing.signKey, deviceToken: sharing.deviceToken }}
-          fields={[{ name: 'baseUrl', label: 'Worker URL', value: sharing.baseUrl, placeholder: 'https://aircast-cf-bridge.<you>.workers.dev', keyboard: 'uri' }]}
-        />
-        <ButtonRow>
-          <ActionButton
-            label="Start over"
-            tonal={false}
-            request={{ method: 'PUT', path: '/api/v1/settings/cloudflare', body: SHARING_OFF }}
-            success="Setup cleared."
-            confirm={{ title: 'Start over?', text: 'Discard the generated keys and start over?', confirm: 'Discard' }}
-          />
-        </ButtonRow>
-      </>
-    ) : (
-      <>
-        <DeviceText text="Give a camera that publishes to Cloudflare Realtime a public share link — anyone opens it in a browser, no login and no VPN, and it keeps working even if the cloud backend is down. You host the bridge in your own Cloudflare account (free tier is plenty)." />
-        <ButtonRow>
-          <ActionButton label="Set up public sharing" request={{ method: 'POST', path: '/api/v1/settings/cloudflare/keys' }} success="Keys generated — follow the deploy steps." />
-        </ButtonRow>
-      </>
-    )}
+  <DeviceSection title="Public share links" badge={sharing.status}>
+    <DeviceText text={sharing.needsCloud && !sharing.on ? 'Connect this device to the Aircast cloud first, then turn this on.' : 'Each camera gets a link anyone can open in a browser, with no login and no VPN.'} />
+    <DeviceSwitchRow
+      title="Give every camera a public share link"
+      checked={sharing.on}
+      enabled={sharing.on || !sharing.needsCloud}
+      on={{ method: 'PUT', path: '/api/v1/settings/sharing', body: { enabled: 'true' } }}
+      off={{ method: 'PUT', path: '/api/v1/settings/sharing', body: { enabled: 'false' } }}
+      success="Public sharing is on."
+      offSuccess="Public sharing is off. Links you sent stop working."
+    />
   </DeviceSection>
 );

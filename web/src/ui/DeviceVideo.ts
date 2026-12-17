@@ -1,11 +1,9 @@
-import { isJson, optJSONObject, optText } from '@/bridge/Json';
+import { isJson, optBoolean, optJSONObject, optText } from '@/bridge/Json';
 import { type DeviceBadge, parseBadge } from '@/ui/DeviceKit';
 
 export type RadioSettings = { readonly status: DeviceBadge; readonly channel: string; readonly region: string; readonly txPower: string; readonly details: string };
 
-export const SharingStage = { Intro: 'intro', Deploy: 'deploy', Live: 'live' } as const;
-
-export type PublicSharing = { readonly status: DeviceBadge; readonly stage: string; readonly deployUrl: string; readonly signKey: string; readonly deviceToken: string; readonly baseUrl: string };
+export type PublicSharing = { readonly status: DeviceBadge; readonly on: boolean; readonly needsCloud: boolean };
 
 export type DevicePageLink = { readonly title: string; readonly href: string; readonly summary: string };
 
@@ -22,16 +20,8 @@ export const parseVideo = (json: unknown): VideoView | null => {
   const engineering = optJSONObject(json, 'engineering');
   return {
     radio: parseRadio(json.radio),
-    sharing: {
-      status: parseBadge(sharing.status),
-      stage: optText(sharing, 'stage') || SharingStage.Intro,
-      deployUrl: optText(sharing, 'deployUrl'),
-      signKey: optText(sharing, 'signKey'),
-      deviceToken: optText(sharing, 'deviceToken'),
-      baseUrl: optText(sharing, 'baseUrl'),
-    },
+    sharing: { status: parseBadge(sharing.status), on: optBoolean(sharing, 'on'), needsCloud: optBoolean(sharing, 'needsCloud') },
     engineering: { title: optText(engineering, 'title'), href: optText(engineering, 'href'), summary: optText(engineering, 'summary') },
   };
 };
 
-export const SHARING_OFF = { baseUrl: '', signKey: '', deviceToken: '' } as const;

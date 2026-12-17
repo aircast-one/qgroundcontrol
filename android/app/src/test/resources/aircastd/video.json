@@ -14,7 +14,8 @@
       "level": 3,
       "text": "off"
     },
-    "stage": "intro"
+    "on": false,
+    "needsCloud": true
   },
   "detection": {
     "status": {

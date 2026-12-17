@@ -47,54 +47,16 @@ private fun RadioSection(radio: RadioSettings) {
 
 @Composable
 private fun SharingSection(sharing: PublicSharing) {
-    DeviceSection("Public viewer (Cloudflare)", sharing.status) {
-        when (sharing.stage) {
-            SharingStage.Live -> {
-                DeviceText("Public sharing is on. Every camera that publishes to Cloudflare shows a public share link — hand it to anyone, no login or VPN, and it survives the backend going down.")
-                CopyRow("Bridge Worker", sharing.baseUrl)
-                ButtonRow {
-                    ActionButton(
-                        label = "Turn off",
-                        request = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/cloudflare", JSONObject(SHARING_OFF)),
-                        success = "Public sharing turned off.",
-                        confirm = ActionConfirm("Turn off public sharing?", "Turn off public sharing? Existing share links stop working.", "Turn off"),
-                    )
-                }
-            }
-            SharingStage.Deploy -> {
-                StepText(1, "Deploy the bridge to your Cloudflare account", "One click — Cloudflare copies the bridge into your account and creates its storage. Sign in when asked.")
-                ButtonRow { LinkButton(sharing.deployUrl, "Deploy to Cloudflare", external = true) }
-                StepText(2, "Paste these two keys when Cloudflare asks for secrets")
-                CopyRow("SIGN_KEY", sharing.signKey, hint = "Signs share links (generated on this device).")
-                CopyRow("DEVICE_TOKEN", sharing.deviceToken, hint = "Lets this device report the live session (generated on this device).")
-                StatusLine("Your Cloudflare app secret is sent automatically by this device — you don't need to set it.")
-                StepText(3, "Paste the Worker URL Cloudflare gives you")
-                DeviceForm(
-                    fields = listOf(DeviceField("baseUrl", "Worker URL", sharing.baseUrl, placeholder = "https://aircast-cf-bridge.<you>.workers.dev", keyboard = KeyboardType.Uri)),
-                    method = DeviceMethod.PUT,
-                    path = "/api/v1/settings/cloudflare",
-                    submit = "Connect",
-                    success = "Public sharing is on.",
-                    extra = mapOf("signKey" to sharing.signKey, "deviceToken" to sharing.deviceToken),
-                )
-                ButtonRow {
-                    ActionButton(
-                        label = "Start over",
-                        request = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/cloudflare", JSONObject(SHARING_OFF)),
-                        success = "Setup cleared.",
-                        confirm = ActionConfirm("Start over?", "Discard the generated keys and start over?", "Discard"),
-                        tonal = false,
-                    )
-                }
-            }
-            else -> {
-                DeviceText(
-                    "Give a camera that publishes to Cloudflare Realtime a public share link — anyone opens it in a browser, no login and no VPN, and it keeps working even if the cloud backend is down. " +
-                        "You host the bridge in your own Cloudflare account (free tier is plenty).",
-                )
-                ButtonRow { ActionButton("Set up public sharing", DeviceRequest(DeviceMethod.POST, "/api/v1/settings/cloudflare/keys"), "Keys generated — follow the deploy steps.") }
-            }
-        }
+    DeviceSection("Public share links", sharing.status) {
+        DeviceText(if (sharing.needsCloud && !sharing.on) "Connect this device to the Aircast cloud first, then turn this on." else "Each camera gets a link anyone can open in a browser, with no login and no VPN.")
+        DeviceSwitchRow(
+            title = "Give every camera a public share link",
+            checked = sharing.on,
+            on = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/sharing", JSONObject(mapOf("enabled" to "true"))),
+            off = DeviceRequest(DeviceMethod.PUT, "/api/v1/settings/sharing", JSONObject(mapOf("enabled" to "false"))),
+            success = "Public sharing is on.",
+            offSuccess = "Public sharing is off. Links you sent stop working.",
+            enabled = sharing.on || !sharing.needsCloud,
+        )
     }
 }
-

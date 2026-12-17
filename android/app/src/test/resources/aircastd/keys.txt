@@ -49,7 +49,6 @@ badges
 banner
 baselineCaptured
 baselineICEServers
-baseUrl
 bat
 batteryPct
 baud
@@ -137,7 +136,6 @@ defaults
 degraded
 deleteConfirm
 demo
-deployUrl
 desc
 dests
 detail
@@ -148,7 +146,6 @@ device
 device_code
 device_id
 deviceId
-deviceToken
 diagnosis
 diagnostics
 dir
@@ -356,6 +353,7 @@ name
 Name
 needs
 needsAuth
+needsCloud
 neighbors
 network
 networks
@@ -498,7 +496,6 @@ signalPercent
 signalStep
 signIn
 signInUrl
-signKey
 silentSeconds
 sim
 since

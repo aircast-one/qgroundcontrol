@@ -8,19 +8,10 @@ struct RadioSettings: Equatable {
     let details: String
 }
 
-enum SharingStage {
-    static let Intro = "intro"
-    static let Deploy = "deploy"
-    static let Live = "live"
-}
-
 struct PublicSharing: Equatable {
     let status: DeviceBadge
-    let stage: String
-    let deployUrl: String
-    let signKey: String
-    let deviceToken: String
-    let baseUrl: String
+    let on: Bool
+    let needsCloud: Bool
 }
 
 struct DevicePageLink: Equatable {
@@ -42,14 +33,7 @@ private func parseRadio(_ json: JSON?) -> RadioSettings? {
 }
 
 private func parseSharing(_ json: JSON) -> PublicSharing {
-    PublicSharing(
-        status: parseBadge(json["status"].objectOrNil),
-        stage: json["stage"].string.ifEmpty(SharingStage.Intro),
-        deployUrl: json["deployUrl"].string,
-        signKey: json["signKey"].string,
-        deviceToken: json["deviceToken"].string,
-        baseUrl: json["baseUrl"].string
-    )
+    PublicSharing(status: parseBadge(json["status"].objectOrNil), on: json["on"].bool, needsCloud: json["needsCloud"].bool)
 }
 
 private func parsePageLink(_ json: JSON?) -> DevicePageLink {
@@ -60,5 +44,3 @@ func parseVideo(_ json: JSON) -> VideoView? {
     guard let sharing = json["sharing"].objectOrNil else { return nil }
     return VideoView(radio: parseRadio(json["radio"].objectOrNil), sharing: parseSharing(sharing), engineering: parsePageLink(json["engineering"].objectOrNil))
 }
-
-let SHARING_OFF = ["baseUrl": "", "signKey": "", "deviceToken": ""]
