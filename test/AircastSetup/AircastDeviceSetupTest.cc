@@ -28,7 +28,6 @@
 
 namespace {
 
-/// Minimal in-process aircastd: serves canned JSON for the device API paths.
 class FakeAircastd : public QObject
 {
 public:
@@ -59,15 +58,17 @@ public:
         for (const QString &camera : cameras) {
             paths.insert(camera, QJsonObject{{QStringLiteral("source"), QStringLiteral("rtsp://192.168.144.25:8554/main")}});
         }
-        routes.insert(QStringLiteral("/api/stream/config"),
+        routes.insert(preV1Api ? QStringLiteral("/api/stream/config") : QStringLiteral("/api/v1/settings/media"),
                       QJsonDocument(QJsonObject{{QStringLiteral("paths"), paths}}).toJson(QJsonDocument::Compact));
-        routes.insert(QStringLiteral("/api/telemetry/config"),
-                      QJsonDocument(QJsonObject{{QStringLiteral("baud"), 115200},
-                                                {QStringLiteral("endpoints"), QJsonArray::fromStringList(telemetryEndpoints)}})
-                          .toJson(QJsonDocument::Compact));
+        routes.insert(
+            preV1Api ? QStringLiteral("/api/telemetry/config") : QStringLiteral("/api/v1/settings/telemetry"),
+            QJsonDocument(QJsonObject{{QStringLiteral("baud"), 115200},
+                                      {QStringLiteral("endpoints"), QJsonArray::fromStringList(telemetryEndpoints)}})
+                .toJson(QJsonDocument::Compact));
     }
 
     QHash<QString, QByteArray> routes;
+    bool preV1Api = false;
 
 private:
     QTcpServer _server;
@@ -88,11 +89,21 @@ QList<LinkConfiguration*> _aircastLinkConfigs()
     return found;
 }
 
+bool _aircastLinkAlive()
+{
+    const QList<SharedLinkInterfacePtr> links = LinkManager::instance()->links();
+    return std::any_of(links.cbegin(), links.cend(), [](const SharedLinkInterfacePtr& link) {
+        return link->linkConfiguration() && link->linkConfiguration()->name() == kLinkName;
+    });
+}
+
 void _removeAircastLinkConfigs()
 {
     for (LinkConfiguration *config : _aircastLinkConfigs()) {
+        QTRY_VERIFY_WITH_TIMEOUT(config->link() && config->link()->isConnected(), 5000);
         LinkManager::instance()->removeConfiguration(config);
     }
+    QTRY_VERIFY_WITH_TIMEOUT(!_aircastLinkAlive(), 5000);
 }
 
 void _applySetupDeepLink(const FakeAircastd &device)
@@ -194,6 +205,26 @@ void AircastDeviceSetupTest::_clientOnlyTelemetryEndpointCreatesNoLink()
     VideoSettings *videoSettings = SettingsManager::instance()->videoSettings();
     QCOMPARE(videoSettings->rtspUrl()->rawValue().toString(), QStringLiteral("rtsp://127.0.0.1:8554/cam1"));
     QCOMPARE(_aircastLinkConfigs().size(), 0);
+}
+
+void AircastDeviceSetupTest::_setsUpFromADeviceWithoutApiV1()
+{
+    FakeAircastd device;
+    device.preV1Api = true;
+    device.setDevice({QStringLiteral("cam1")}, {QStringLiteral("udps:0.0.0.0:14550")});
+
+    const QRegularExpression report(
+        QStringLiteral("(?s)Video: showing cam1\\..*Telemetry: connected over UDP 14550\\."));
+    expectAppMessage(report);
+    _applySetupDeepLink(device);
+    QTRY_VERIFY_WITH_TIMEOUT(_setupMessageShown(report), 5000);
+    verifyExpectedLogMessage();
+
+    QCOMPARE(SettingsManager::instance()->videoSettings()->rtspUrl()->rawValue().toString(),
+             QStringLiteral("rtsp://127.0.0.1:8554/cam1"));
+    QTRY_COMPARE_WITH_TIMEOUT(_aircastLinkConfigs().size(), 1, 5000);
+
+    _removeAircastLinkConfigs();
 }
 
 UT_REGISTER_TEST(AircastDeviceSetupTest, TestLabel::Unit)

@@ -746,29 +746,42 @@ void QGCApplication::_setupFromDevice(const QString& host)
     QNetworkAccessManager* nam = new QNetworkAccessManager(this);
     const auto remaining = std::make_shared<int>(2);
     const auto outcomes = std::make_shared<QStringList>(QStringList{QString(), QString()});
-    const auto fetch = [this, nam, remaining, outcomes, host, bareHost](
-                           int slot, const QString& area, const QString& path,
-                           QString (QGCApplication::*apply)(const QString&, const QJsonObject&)) {
-        QNetworkReply* reply = nam->get(QNetworkRequest(QUrl(QStringLiteral("http://%1%2").arg(host, path))));
-        connect(
-            reply, &QNetworkReply::finished, this,
-            [this, nam, remaining, outcomes, reply, host, bareHost, slot, area, path, apply]() {
-                reply->deleteLater();
-                if (reply->error() != QNetworkReply::NoError) {
-                    qCWarning(QGCApplicationLog)
-                        << "Aircast device setup failed" << host << path << reply->errorString();
-                    (*outcomes)[slot] = tr("%1: could not reach %2 (%3).").arg(area, bareHost, reply->errorString());
-                } else {
-                    (*outcomes)[slot] = (this->*apply)(bareHost, QJsonDocument::fromJson(reply->readAll()).object());
-                }
-                if (--(*remaining) == 0) {
-                    nam->deleteLater();
-                    showAppMessage(outcomes->join(QLatin1Char('\n')), tr("Set up from %1").arg(bareHost));
-                }
-            });
+    const auto get = [nam, host](const QString& path) {
+        return nam->get(QNetworkRequest(QUrl(QStringLiteral("http://%1%2").arg(host, path))));
     };
-    fetch(0, tr("Video"), QStringLiteral("/api/stream/config"), &QGCApplication::_applyDeviceCameras);
-    fetch(1, tr("Telemetry"), QStringLiteral("/api/telemetry/config"), &QGCApplication::_applyDeviceTelemetry);
+    const auto fetch = [this, nam, remaining, outcomes, host, bareHost, get](
+                           int slot, const QString& area, const QString& path, const QString& preV1Path,
+                           QString (QGCApplication::*apply)(const QString&, const QJsonObject&)) {
+        const auto finish = [this, nam, remaining, outcomes, host, bareHost, slot, area, apply](
+                                QNetworkReply* reply, const QString& requested) {
+            reply->deleteLater();
+            if (reply->error() != QNetworkReply::NoError) {
+                qCWarning(QGCApplicationLog)
+                    << "Aircast device setup failed" << host << requested << reply->errorString();
+                (*outcomes)[slot] = tr("%1: could not reach %2 (%3).").arg(area, bareHost, reply->errorString());
+            } else {
+                (*outcomes)[slot] = (this->*apply)(bareHost, QJsonDocument::fromJson(reply->readAll()).object());
+            }
+            if (--(*remaining) == 0) {
+                nam->deleteLater();
+                showAppMessage(outcomes->join(QLatin1Char('\n')), tr("Set up from %1").arg(bareHost));
+            }
+        };
+        QNetworkReply* reply = get(path);
+        connect(reply, &QNetworkReply::finished, this, [this, reply, path, preV1Path, get, finish]() {
+            if (reply->error() != QNetworkReply::ContentNotFoundError) {
+                finish(reply, path);
+                return;
+            }
+            reply->deleteLater();
+            QNetworkReply* preV1 = get(preV1Path);
+            connect(preV1, &QNetworkReply::finished, this, [preV1, preV1Path, finish]() { finish(preV1, preV1Path); });
+        });
+    };
+    fetch(0, tr("Video"), QStringLiteral("/api/v1/settings/media"), QStringLiteral("/api/stream/config"),
+          &QGCApplication::_applyDeviceCameras);
+    fetch(1, tr("Telemetry"), QStringLiteral("/api/v1/settings/telemetry"), QStringLiteral("/api/telemetry/config"),
+          &QGCApplication::_applyDeviceTelemetry);
 }
 
 QString QGCApplication::_applyDeviceCameras(const QString& host, const QJsonObject& config)

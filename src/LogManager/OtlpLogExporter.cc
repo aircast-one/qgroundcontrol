@@ -34,7 +34,6 @@ void OtlpLogExporter::configure(const QString& endpoint, const QString& token, b
     const QString trimmedToken = token.trimmed();
     _storedToken = !trimmedToken.isEmpty();
     if (_storedToken) {
-        // A collector of your own is reached with a key of your own.
         _auth = QByteArray("Bearer ") + trimmedToken.toUtf8();
         _tokenExpiry = QDateTime();
     } else {
@@ -47,8 +46,6 @@ void OtlpLogExporter::configure(const QString& endpoint, const QString& token, b
         _timer.start();
     } else {
         _timer.stop();
-        // Whatever was queued was for a collector this machine is no longer
-        // talking to; holding it only grows.
         _pending.clear();
     }
 }
@@ -67,8 +64,6 @@ void OtlpLogExporter::enqueue(const LogEntry& entry)
     if (!_enabled) {
         return;
     }
-    // Debug chatter is the bulk of the log and the least of what support
-    // needs; it stays on disk where the whole journal already is.
     if (entry.level < LogEntry::Info) {
         return;
     }
@@ -89,9 +84,6 @@ bool OtlpLogExporter::hasCredential() const
     return !_auth.isEmpty() || !_deviceHost.isEmpty();
 }
 
-// A minted token is short-lived on purpose. Asking again before it runs out
-// keeps the log flowing; asking only after a 401 would lose whatever the
-// operator was trying to capture.
 bool OtlpLogExporter::_credentialUsable() const
 {
     if (_auth.isEmpty()) {
@@ -115,10 +107,6 @@ void OtlpLogExporter::flush()
     _send();
 }
 
-// The device mints this from the cloud account it is signed in to. Nothing
-// secret is stored here and nothing secret ships in the application: the
-// worst an extracted build yields is the address of a collector that will
-// not talk to it.
 void OtlpLogExporter::_requestToken()
 {
     if (_tokenRequested || _deviceHost.isEmpty()) {
@@ -129,10 +117,12 @@ void OtlpLogExporter::_requestToken()
     }
     _tokenRequested = true;
 
-    QNetworkRequest request{QUrl(QStringLiteral("http://%1/api/diagnostics/token").arg(_deviceHost))};
-    request.setTransferTimeout(kRequestTimeoutMs);
-    QNetworkReply* reply = _network->get(request);
-    (void) connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+    const auto request = [this](const QString& path) {
+        QNetworkRequest request{QUrl(QStringLiteral("http://%1%2").arg(_deviceHost, path))};
+        request.setTransferTimeout(kRequestTimeoutMs);
+        return request;
+    };
+    const auto received = [this](QNetworkReply* reply) {
         reply->deleteLater();
         _tokenRequested = false;
         if (reply->error() != QNetworkReply::NoError) {
@@ -146,13 +136,23 @@ void OtlpLogExporter::_requestToken()
         }
         _auth = QByteArray("Bearer ") + token.toUtf8();
         _tokenExpiry = QDateTime::fromString(body.value(QStringLiteral("expiresAt")).toString(), Qt::ISODate);
-        // The device also says where it ships its own telemetry, which is
-        // where this belongs too unless someone has said otherwise.
         const QString endpoint = body.value(QStringLiteral("endpoint")).toString();
         if (_url.isEmpty() && !endpoint.isEmpty()) {
             _url = logsURL(endpoint);
         }
         flush();
+    };
+
+    QNetworkReply* reply = _network->post(request(QStringLiteral("/api/v1/diagnostics/tokens")), QByteArray());
+    (void) connect(reply, &QNetworkReply::finished, this, [this, reply, request, received]() {
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        if (status != 404 && status != 405) {
+            received(reply);
+            return;
+        }
+        reply->deleteLater();
+        QNetworkReply* preV1 = _network->get(request(QStringLiteral("/api/diagnostics/token")));
+        (void) connect(preV1, &QNetworkReply::finished, this, [preV1, received]() { received(preV1); });
     });
 }
 
@@ -178,8 +178,6 @@ void OtlpLogExporter::_send()
         reply->deleteLater();
         _inFlight = false;
         if (reply->error() != QNetworkReply::NoError) {
-            // Kept, not dropped: a collector that is unreachable for a minute
-            // should not cost the minute of log that explains why.
             qCDebug(OtlpLogExporterLog) << "OTLP log export failed" << reply->errorString();
             return;
         }
@@ -295,8 +293,6 @@ QString OtlpLogExporter::logsURL(const QString& endpoint)
         scheme = rest.left(schemeEnd).toLower();
         rest = rest.mid(schemeEnd + 3);
     } else {
-        // The plaintext OTLP ports are the collector saying it speaks no TLS;
-        // everything else is assumed to.
         const int colon = rest.lastIndexOf(QLatin1Char(':'));
         const QString port = (colon >= 0) ? rest.mid(colon + 1).section(QLatin1Char('/'), 0, 0) : QString();
         scheme = (port == QLatin1String("4317") || port == QLatin1String("4318")) ? QStringLiteral("http")
