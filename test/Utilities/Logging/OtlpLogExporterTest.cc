@@ -3,6 +3,8 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
+#include <QtNetwork/QTcpServer>
+#include <QtNetwork/QTcpSocket>
 
 #include "OtlpLogExporter.h"
 
@@ -21,10 +23,44 @@ LogEntry entryAt(LogEntry::Level level, const QString& message)
     return entry;
 }
 
+class FakeHttp : public QObject
+{
+public:
+    FakeHttp()
+    {
+        _server.listen(QHostAddress::LocalHost, 0);
+        (void) connect(&_server, &QTcpServer::newConnection, this, [this]() {
+            QTcpSocket* socket = _server.nextPendingConnection();
+            (void) connect(socket, &QTcpSocket::readyRead, socket, [this, socket]() {
+                const QByteArray request = socket->readAll();
+                if (socket->property("answered").toBool()) {
+                    return;
+                }
+                socket->setProperty("answered", true);
+                requests.append(request);
+                const QString route = QString::fromUtf8(request).section(QLatin1Char(' '), 0, 1);
+                const QPair<int, QByteArray> reply = routes.value(route, {404, QByteArray()});
+                socket->write(QByteArrayLiteral("HTTP/1.1 ") + QByteArray::number(reply.first) +
+                              QByteArrayLiteral(" X\r\nContent-Type: application/json\r\nContent-Length: ") +
+                              QByteArray::number(reply.second.size()) +
+                              QByteArrayLiteral("\r\nConnection: close\r\n\r\n") + reply.second);
+                socket->disconnectFromHost();
+            });
+            (void) connect(socket, &QTcpSocket::disconnected, socket, &QObject::deleteLater);
+        });
+    }
+
+    QString hostWithPort() const { return QStringLiteral("127.0.0.1:%1").arg(_server.serverPort()); }
+
+    QHash<QString, QPair<int, QByteArray>> routes;
+    QList<QByteArray> requests;
+
+private:
+    QTcpServer _server;
+};
+
 }  // namespace
 
-// What an operator types is a host, not a URL. The collector serves logs at a
-// fixed path, and only the plaintext OTLP ports mean "no TLS".
 void OtlpLogExporterTest::_logsURL_data()
 {
     QTest::addColumn<QString>("endpoint");
@@ -57,8 +93,6 @@ void OtlpLogExporterTest::_severityMapping()
     QCOMPARE(OtlpLogExporter::severityText(LogEntry::Critical), QStringLiteral("ERROR"));
 }
 
-// The body is the contract with the collector: a shape that drifts is rejected
-// at the far end, where nobody is watching.
 void OtlpLogExporterTest::_payloadShape()
 {
     OtlpLogExporter exporter;
@@ -106,8 +140,6 @@ void OtlpLogExporterTest::_payloadShape()
     QCOMPARE(attrs.value(QStringLiteral("code.lineno")).toString(), QStringLiteral("42"));
 }
 
-// A collector that cannot be reached must not grow the queue until the
-// application dies of it; the oldest lines go first and are counted.
 void OtlpLogExporterTest::_queueIsBoundedAndDropsTheOldest()
 {
     OtlpLogExporter exporter;
@@ -127,7 +159,6 @@ void OtlpLogExporterTest::_nothingIsQueuedWhileDisabled()
     exporter.enqueue(entryAt(LogEntry::Critical, QStringLiteral("this stays home")));
     QCOMPARE(exporter.queued(), 0);
 
-    // Debug chatter is the bulk of the log and the least of what support needs.
     exporter.configure(QStringLiteral("otel.aircast.one:443"), QStringLiteral("t"), true);
     exporter.enqueue(entryAt(LogEntry::Debug, QStringLiteral("chatter")));
     QCOMPARE(exporter.queued(), 0);
@@ -135,24 +166,49 @@ void OtlpLogExporterTest::_nothingIsQueuedWhileDisabled()
     QCOMPARE(exporter.queued(), 1);
 }
 
-// Nothing secret ships in this application: with no paired device and no
-// token of its own, there is nothing to sign telemetry with — which is the
-// point. An extracted build yields an address, not a credential.
 void OtlpLogExporterTest::_noKeyShipsWithTheApplication()
 {
     OtlpLogExporter exporter;
     exporter.configure(QStringLiteral("otel.aircast.one:443"), QString(), true);
     QVERIFY(!exporter.hasCredential());
 
-    // A collector of your own is still reached with a key of your own.
     exporter.configure(QStringLiteral("otel.example.com:443"), QStringLiteral("my-key"), true);
     QVERIFY(exporter.hasCredential());
 
-    // Paired with an aircraft, the ground station has somewhere to ask.
     OtlpLogExporter paired;
     paired.configure(QStringLiteral("otel.aircast.one:443"), QString(), true);
     paired.setDeviceHost(QStringLiteral("guta-test.tail.ts.net"));
     QVERIFY(paired.hasCredential());
+}
+
+void OtlpLogExporterTest::_tokenComesFromThePairedDevice_data()
+{
+    QTest::addColumn<bool>("preV1Api");
+    QTest::newRow("api v1 device") << false;
+    QTest::newRow("pre-v1 device") << true;
+}
+
+void OtlpLogExporterTest::_tokenComesFromThePairedDevice()
+{
+    QFETCH(bool, preV1Api);
+    FakeHttp device;
+    FakeHttp collector;
+    const QByteArray token = QByteArrayLiteral(R"({"token":"minted"})");
+    if (preV1Api) {
+        device.routes.insert(QStringLiteral("POST /api/v1/diagnostics/tokens"), {405, QByteArray()});
+        device.routes.insert(QStringLiteral("GET /api/diagnostics/token"), {200, token});
+    } else {
+        device.routes.insert(QStringLiteral("POST /api/v1/diagnostics/tokens"), {200, token});
+    }
+
+    OtlpLogExporter exporter;
+    exporter.configure(QStringLiteral("http://%1").arg(collector.hostWithPort()), QString(), true);
+    exporter.setDeviceHost(device.hostWithPort());
+    exporter.enqueue(entryAt(LogEntry::Info, QStringLiteral("worth sending")));
+    exporter.flush();
+
+    QTRY_COMPARE_WITH_TIMEOUT(collector.requests.size(), 1, 5000);
+    QVERIFY(collector.requests.first().contains("Authorization: Bearer minted"));
 }
 
 UT_REGISTER_TEST_LIGHTWEIGHT(OtlpLogExporterTest, TestLabel::Unit, TestLabel::Utilities)

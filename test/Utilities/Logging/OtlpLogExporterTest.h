@@ -14,4 +14,6 @@ private slots:
     void _queueIsBoundedAndDropsTheOldest();
     void _nothingIsQueuedWhileDisabled();
     void _noKeyShipsWithTheApplication();
+    void _tokenComesFromThePairedDevice_data();
+    void _tokenComesFromThePairedDevice();
 };
