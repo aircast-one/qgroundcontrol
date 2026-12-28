@@ -1,7 +1,7 @@
 name: Cache Cleanup (PR)
 
 on:
-  pull_request_target:  # zizmor: ignore[dangerous-triggers] deletes the PR merge-ref cache via trusted base script; no PR code checkout/execution
+  pull_request:
     types: [closed]
 
 permissions:
@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   cleanup:
+    if: github.event.pull_request.head.repo.full_name == github.repository
     uses: ./.github/workflows/_cache-cleanup.yml
     with:
       branch: refs/pull/${{ github.event.pull_request.number }}/merge

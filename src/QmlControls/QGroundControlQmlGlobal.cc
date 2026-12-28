@@ -2,6 +2,7 @@
 
 #include "ADSBVehicleManager.h"
 #include "AppSettings.h"
+#include "AppUpdater.h"
 #include "AudioOutput.h"
 #include "FirmwarePluginManager.h"
 #include "FlightMapSettings.h"
@@ -30,7 +31,6 @@
 #endif
 
 #ifndef QGC_NO_SERIAL_LINK
-#include "AppUpdater.h"
 #include "UsbRadio.h"
 #endif
 
