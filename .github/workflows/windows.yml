@@ -180,7 +180,17 @@ jobs:
           }
           $installDir = "${{ runner.temp }}\qgc-install-test"
           Write-Host "Installing $($installerExe.Name) to $installDir"
-          Start-Process -FilePath $installerExe.FullName -ArgumentList "/S", "/D=$installDir" -Wait -NoNewWindow
+          $installer = Start-Process -FilePath $installerExe.FullName -ArgumentList "/S", "/D=$installDir" -PassThru -NoNewWindow
+          $null = $installer.Handle
+          if (-not $installer.WaitForExit(600000)) {
+            Write-Error "Installer did not finish within 10 minutes"
+            exit 1
+          }
+          if ($installer.ExitCode -ne 0) {
+            Write-Error "Installer exited with code $($installer.ExitCode)"
+            exit 1
+          }
+          Get-Process AircastQGC -ErrorAction SilentlyContinue | Stop-Process -Force -PassThru | Wait-Process -Timeout 30
           $binary = Join-Path $installDir "bin\AircastQGC.exe"
           if (-not (Test-Path $binary)) {
             Write-Error "AircastQGC.exe not found at $binary after install"
