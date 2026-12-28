@@ -90,6 +90,7 @@ jobs:
         id: pr
         uses: actions/github-script@v9
         with:
+          result-encoding: string
           script: |
             const run = context.payload.workflow_run;
             if (run.pull_requests && run.pull_requests.length > 0) {
