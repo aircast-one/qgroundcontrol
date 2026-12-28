@@ -49,3 +49,25 @@ class TestLdconfigHasBlas:
         fake_result.returncode = 0
         with patch.object(install_dependencies_helper, "run_captured", return_value=fake_result):
             assert install_dependencies_helper._ldconfig_has_blas() is False
+
+
+class TestPrintPackages:
+    """Tests for print_packages function."""
+
+    def test_swaps_package_renamed_in_newer_ubuntu(self):
+        """Emits the replacement when the listed package has no candidate."""
+        captured = {}
+        listed = MagicMock(stdout="cmake libgstreamer-plugins-good1.0-dev\n", returncode=0)
+        with (
+            patch.object(install_dependencies_helper, "run_captured", return_value=listed),
+            patch.object(
+                install_dependencies_helper, "write_github_output", side_effect=captured.update
+            ),
+            patch(
+                "setup.install_dependencies._common.check_apt_package_available",
+                side_effect=lambda pkg: pkg != "libgstreamer-plugins-good1.0-dev",
+            ),
+        ):
+            install_dependencies_helper.print_packages()
+
+        assert captured["packages"] == "cmake libgstreamer-plugins-extra1.0-dev"
