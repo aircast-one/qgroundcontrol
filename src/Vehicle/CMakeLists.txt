@@ -7,6 +7,8 @@ target_sources(${CMAKE_PROJECT_NAME}
     PRIVATE
         Autotune.cpp
         Autotune.h
+        DropBoard.cc
+        DropBoard.h
         FTPController.cc
         FTPController.h
         FTPManager.cc

@@ -8,6 +8,7 @@
 #include <numeric>
 #include <ranges>
 
+#include "DropBoard.h"
 #include "MAVLinkLib.h"
 #include "UsbRadio.h"
 
@@ -761,10 +762,10 @@ void UsbRadioTest::_r2d2SixPosPicksABayOnlyOnAStep_test()
 
 void UsbRadioTest::_theDropBoardsBeaconSaysWhichHoldersAreEmpty_test()
 {
-    QVERIFY2(!emptyBoardBays(0.0f, 4), "a board that has not dropped since it booted says 0 and knows nothing");
-    QCOMPARE(emptyBoardBays(14.0f, 4), std::optional<QList<int>>(QList<int>{4}));
-    QVERIFY2(emptyBoardBays(15.0f, 4) == std::optional<QList<int>>(QList<int>{}),
+    QVERIFY2(!DropBoard::emptyBays(0.0f, 4), "a board that has not dropped since it booted says 0 and knows nothing");
+    QCOMPARE(DropBoard::emptyBays(14.0f, 4), std::optional<QList<int>>(QList<int>{4}));
+    QVERIFY2(DropBoard::emptyBays(15.0f, 4) == std::optional<QList<int>>(QList<int>{}),
              "a clip pushed into holder 4 sets its bit again");
-    QCOMPARE(emptyBoardBays(3.0f, 4), std::optional<QList<int>>(QList<int>{1, 2}));
-    QVERIFY2(!emptyBoardBays(16.0f, 4), "a mask wider than the board is not a mask");
+    QCOMPARE(DropBoard::emptyBays(3.0f, 4), std::optional<QList<int>>(QList<int>{1, 2}));
+    QVERIFY2(!DropBoard::emptyBays(16.0f, 4), "a mask wider than the board is not a mask");
 }
