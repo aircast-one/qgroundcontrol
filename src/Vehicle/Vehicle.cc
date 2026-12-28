@@ -26,6 +26,7 @@
 #include "AudioOutput.h"
 #include "AutoPilotPlugin.h"
 #include "ComponentInformationManager.h"
+#include "DropBoard.h"
 #include "MAVLinkEventManager.h"
 #include "FirmwarePlugin.h"
 #include "FirmwarePluginManager.h"
@@ -65,7 +66,6 @@
 #include "TerrainProtocolHandler.h"
 #include "TerrainQuery.h"
 #include "TrajectoryPoints.h"
-#include "UsbRadio.h"
 #include "VehicleLinkManager.h"
 #include "MAVLinkStreamConfig.h"
 #include "QGCMapCircle.h"
@@ -3156,7 +3156,7 @@ void Vehicle::_heardDropBoard(uint8_t component, float loaded)
     if (appeared) {
         emit hasGripperChanged();
     }
-    const std::optional<QList<int>> empty = UsbRadioProtocol::emptyBoardBays(loaded, kDropBoardBays);
+    const std::optional<QList<int>> empty = DropBoard::emptyBays(loaded, kDropBoardBays);
     if (empty && *empty != _dropBoardEmptyBays) {
         _dropBoardEmptyBays = *empty;
         emit dropBoardEmptyBaysChanged();

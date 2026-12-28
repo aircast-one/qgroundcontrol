@@ -209,18 +209,6 @@ std::optional<int> boardBay(int bay, int bays)
     return bay >= 1 && bay <= bays ? std::optional<int>(bay) : std::nullopt;
 }
 
-std::optional<QList<int>> emptyBoardBays(float loaded, int bays)
-{
-    const int mask = static_cast<int>(std::lround(loaded));
-    if (mask < 1 || mask >= (1 << bays)) {
-        return std::nullopt;
-    }
-    QList<int> empty;
-    std::ranges::copy_if(std::views::iota(1, bays + 1), std::back_inserter(empty),
-                         [mask, bays](int bay) { return (mask & (1 << (bays - bay))) == 0; });
-    return empty;
-}
-
 Payload payload(std::optional<Switches> switches, bool flown, bool gripper)
 {
     return !switches          ? Payload::Off
