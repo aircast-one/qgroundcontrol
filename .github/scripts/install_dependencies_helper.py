@@ -21,6 +21,7 @@ ensure_tools_dir(__file__)
 
 from common.gh_actions import gh_error, gh_warning, write_github_output
 from common.proc import run_captured
+from setup.install_dependencies import resolve_package_alternatives
 
 APT_OPTS = ["-o", "DPkg::Lock::Timeout=300", "-o", "Acquire::Retries=3"]
 
@@ -142,7 +143,8 @@ def print_packages() -> None:
         ],
         check=True,
     )
-    write_github_output({"packages": result.stdout.strip()})
+    packages = resolve_package_alternatives(result.stdout.split())
+    write_github_output({"packages": " ".join(packages)})
 
 
 def main() -> None:
