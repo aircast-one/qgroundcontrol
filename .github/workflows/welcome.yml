@@ -1,19 +1,16 @@
 name: Welcome
 
 on:
-  pull_request_target:  # zizmor: ignore[dangerous-triggers] posts a welcome comment via github-script; no checkout or PR code execution
-    types: [opened]
   issues:
     types: [opened]
 
 concurrency:
   # github.ref is always 'master' on issue/PR-open events, so key per item to avoid mutual cancels.
-  group: ${{ github.workflow }}-${{ github.event.issue.number || github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.issue.number }}
   cancel-in-progress: true
 
 permissions:
   issues: write
-  pull-requests: write
 
 jobs:
   welcome:
@@ -31,8 +28,7 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            const isPR = !!context.payload.pull_request;
-            const item = context.payload.pull_request || context.payload.issue;
+            const item = context.payload.issue;
             const author = item.user.login;
             const association = item.author_association;
 
@@ -46,25 +42,15 @@ jobs:
               console.log(`First-timer detected via author_association: ${author}`);
             } else if (association === 'NONE') {
               // NONE can mean first-timer or a bug - verify with search API
-              const type = isPR ? 'pr' : 'issue';
-              const query = `author:${author} repo:${context.repo.owner}/${context.repo.repo} type:${type}`;
+              const query = `author:${author} repo:${context.repo.owner}/${context.repo.repo} type:issue`;
               const { data } = await github.rest.search.issuesAndPullRequests({ q: query, per_page: 1 });
 
               if (data.total_count > 1) {
-                console.log(`Not first ${type} for ${author} (search found ${data.total_count})`);
+                console.log(`Not first issue for ${author} (search found ${data.total_count})`);
                 return;
               }
-              console.log(`First ${type} for ${author} (verified via search API)`);
+              console.log(`First issue for ${author} (verified via search API)`);
             }
-
-            const prMessage = `Thanks for your first pull request! 🎉
-
-            A maintainer will review this soon. Please ensure:
-            - [ ] CI checks pass
-            - [ ] Code follows [coding standards](https://github.com/mavlink/qgroundcontrol/blob/master/CODING_STYLE.md)
-            - [ ] Changes tested on relevant platforms
-
-            We appreciate your contribution to QGroundControl!`;
 
             const issueMessage = `Thanks for opening your first issue! 👋
 
@@ -79,5 +65,5 @@ jobs:
               owner: context.repo.owner,
               repo: context.repo.repo,
               issue_number: item.number,
-              body: isPR ? prMessage : issueMessage
+              body: issueMessage
             });

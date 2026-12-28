@@ -1,7 +1,7 @@
 name: PR Checks
 
 on:
-  pull_request_target:  # zizmor: ignore[dangerous-triggers] reads PR metadata, posts comments/labels; only checks out trusted base ref
+  pull_request:
     types: [opened, edited, synchronize, reopened, closed]
 
 concurrency:
@@ -15,7 +15,7 @@ jobs:
   title:
     name: Validate PR Title
     runs-on: ubuntu-latest
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 5
 
     # pull-requests: write (post title suggestion), models: read (ai-inference) used only here.
@@ -257,7 +257,7 @@ jobs:
   size:
     name: Label PR Size
     runs-on: ubuntu-latest
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 5
 
     # pull-requests: write scoped here: this job applies PR size labels.
@@ -334,7 +334,7 @@ jobs:
   label:
     name: Label PR by Files
     runs-on: ubuntu-latest
-    if: github.event.action != 'closed'
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
     timeout-minutes: 5
 
     # pull-requests: write scoped here: actions/labeler applies path-based labels.
