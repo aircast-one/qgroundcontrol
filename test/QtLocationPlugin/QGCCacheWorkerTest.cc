@@ -57,6 +57,26 @@ void QGCCacheWorkerTest::_testStartAndStop()
     QVERIFY(!worker.isRunning());
 }
 
+void QGCCacheWorkerTest::_testStopRightAfterStart()
+{
+    QTemporaryDir tempDir;
+    QGCCacheWorker worker;
+    worker.setDatabaseFile(tempDir.filePath("stop_right_after_start.db"));
+
+    QVERIFY(worker.enqueueTask(new QGCMapTask(QGCMapTask::TaskType::taskInit)));
+    worker.stop();
+
+    const bool stopped = worker.wait(TestTimeout::mediumMs());
+    if (!stopped) {
+        worker.stop();
+    }
+    QVERIFY(stopped);
+
+    QVERIFY(_startWorker(worker));
+    worker.stop();
+    QVERIFY(worker.wait(TestTimeout::mediumMs()));
+}
+
 void QGCCacheWorkerTest::_testEnqueueBeforeInit()
 {
     QTemporaryDir tempDir;
